@@ -58,17 +58,6 @@ internal static class QueryText
         return name;
     }
 
-    /// <summary>
-    /// Quote a tag to set on a created element, except for the special ones that Overpass only recognises without quotes
-    /// </summary>
-    public static string CreatedTag(string tag) => tag switch
-    {
-        "::id" or "::geom" or "::" => tag,
-        _ when tag.StartsWith("::", StringComparison.Ordinal) =>
-            throw new ArgumentException($"\"{tag}\" is not a special tag. Use ::id, ::geom, or :: for every tag", nameof(tag)),
-        _ => Quote(tag)
-    };
-
     private static readonly Regex ValidName = new(@"\A[A-Za-z_][A-Za-z0-9_]*\z");
     private static readonly Regex LeadingComments = new(@"\A(?>\s+|//[^\n]*|/\*.*?\*/)*", RegexOptions.Singleline);
     private static readonly Regex Settings = new(@"\G(?>\s*\[[^\]]*\])+");

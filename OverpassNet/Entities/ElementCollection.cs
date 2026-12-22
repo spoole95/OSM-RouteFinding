@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 namespace OverpassNet.Entities;
@@ -8,6 +9,8 @@ namespace OverpassNet.Entities;
 /// </summary>
 public class ElementCollection
 {
+    internal const string TotalLengthType = "total_length";
+
     private Dictionary<ulong, Node>? _nodes;
     private Dictionary<ulong, Way>? _ways;
     private Dictionary<ulong, Relation>? _relations;
@@ -74,7 +77,15 @@ public class ElementCollection
     public IEnumerable<ElementCount> Counts => Elements?.OfType<ElementCount>() ?? [];
 
     /// <summary>
-    /// Elements created by the query, in order
+    /// Results of each <see cref="Query.OverpassQueryBuilder.OutputTotalLength"/> in the query in metres, in order
+    /// </summary>
+    [JsonIgnore]
+    public IEnumerable<double> TotalLengths => Derived
+        .Where(x => x.DerivedType == TotalLengthType)
+        .Select(x => double.Parse(x.Tags!["metres"], CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// Elements created by a raw query, in order
     /// </summary>
     [JsonIgnore]
     public IEnumerable<DerivedElement> Derived => Elements?.OfType<DerivedElement>() ?? [];

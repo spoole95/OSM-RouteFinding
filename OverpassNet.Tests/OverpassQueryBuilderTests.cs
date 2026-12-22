@@ -60,7 +60,9 @@ public class OverpassQueryBuilderTests
         { """(changed:"2026-01-01T00:00:00Z","2026-02-01T00:00:00Z")""", x => x.ChangedBetween(Utc(2026, 1), Utc(2026, 2)) },
         { """(user:"a","b")""", x => x.LastChangedBy("a", "b") },
         { "(uid:1,2)", x => x.LastChangedBy(1, 2) },
-        { "(if:length()>500)", x => x.Where("length()>500") },
+        { "(if:length()>500.5)", x => x.LongerThan(500.5) },
+        { "(if:length()<500)", x => x.ShorterThan(500) },
+        { "(if:is_closed())", x => x.IsClosed() },
         { "(1)", x => x.Raw("(1)") }
     };
 
@@ -84,17 +86,14 @@ public class OverpassQueryBuilderTests
         { ".a >>->.b;", x => x.Members("a", includeNestedRelations: true, into: "b") },
         { "<<;", x => x.Parents(includeNestedRelations: true) },
         { "( node(id:1); way(id:1); )->.a;", x => x.Union(any => any.Nodes(One).Ways(One), "a") },
-        { "( node(id:1); - way(id:1); );", x => x.Difference(from => from.Nodes(One), except => except.Ways(One)) },
-        { "( ( node(id:1); rel(id:1); ); - way(id:1); );", x => x.Difference(from => from.Nodes(One).Relations(One), except => except.Ways(One)) },
-        { ".a->._;", x => x.Set("a") },
-        { ".a->.b;", x => x.Set("a", "b") },
-        { "foreach.a->.b{ out body qt; };", x => x.ForEach(each => each.Output(), "a", "b") },
-        { "for.a->.b(id()){ out count; };", x => x.ForEachGroup("id()", each => each.OutputCount(), "a", "b") },
-        { "if(1){ out count; }else{ >; };", x => x.If("1", then => then.OutputCount(), otherwise => otherwise.Members()) },
-        { "complete(5){ >; };", x => x.RepeatUntilComplete(each => each.Members(), 5) },
-        { """make a "b c"=count(ways),::id=1;""", x => x.Make("a", ("b c", "count(ways)"), ("::id", "1")) },
-        { "convert a ::=::;", x => x.Convert("a", ("::", "::")) },
-        { """convert a "b"=id();""", x => x.Convert("a", ("b", "id()")) },
+        { "node(id:1); ( ._; way(id:1); );", x => x.Nodes(One).Union(other => other.Ways(One)) },
+        { "node(id:1)->.a; ( way(id:1); );", x => x.Nodes(One, "a").Union(other => other.Ways(One)) },
+        { "node(id:1); ( ._; - way(id:1); )->.a;", x => x.Nodes(One).Except(other => other.Ways(One), "a") },
+        { "node(id:1); ( ._; - ( ( way(id:1); rel(id:1); ); ); );", x => x.Nodes(One).Except(other => other.Union(any => any.Ways(One).Relations(One))) },
+        { "node(id:1); ( ._; - ( way(id:1); rel(id:1); ); );", x => x.Nodes(One).Except(other => other.Ways(One).Relations(One)) },
+        { ".a->._;", x => x.From("a") },
+        { "make total_length metres=sum(length())->.total_length; .total_length out tags;", x => x.OutputTotalLength() },
+        { "make total_length metres=a.sum(length())->.total_length; .total_length out tags;", x => x.OutputTotalLength("a") },
         { ".a out meta geom(1.5,-2.5,3.5,4.5) asc 5;", x => x.Output(OutputDetail.Metadata, OutputGeometry.Full, OutputOrder.Id, 5, Box, "a") },
         { "out ids center qt;", x => x.Output(OutputDetail.Ids, OutputGeometry.Center) },
         { ".a out count;", x => x.OutputCount("a") },
@@ -147,12 +146,6 @@ public class OverpassQueryBuilderTests
         Assert.Throws<InvalidOperationException>(() => new OverpassQueryBuilder().Nodes(One).Build());
     }
 
-    [Fact]
-    public void Build_OutputInsideLoop_ShouldBeAllowed()
-    {
-        Assert.NotEmpty(new OverpassQueryBuilder().Nodes(One).ForEach(each => each.Output()).Build());
-    }
-
     public static TheoryData<Action<OverpassQueryBuilder>> Mistakes => new()
     {
         x => x.Nodes(One, "a b"),
@@ -162,9 +155,6 @@ public class OverpassQueryBuilderTests
         x => x.Nodes(node => node.WithId()),
         x => x.Nodes(node => node.InPolygon(new(1, 2), new(3, 4))),
         x => x.Union(any => { }),
-        x => x.Make("a b=1;out;make c", ("d", "1")),
-        x => x.Convert("a;", ("d", "1")),
-        x => x.Make("a", ("::id=1;out;make b ::id", "1")),
         x => x.Output(within: Box),
         x => x.Output(limit: 0),
         x => x.WithTimeout(TimeSpan.Zero)
@@ -180,6 +170,18 @@ public class OverpassQueryBuilderTests
     public void SettingInsideStep_ShouldThrow()
     {
         Assert.Throws<InvalidOperationException>(() => new OverpassQueryBuilder().Union(any => any.WithMaxMemory(1)));
+    }
+
+    [Fact]
+    public void OutputInsideStep_ShouldThrow()
+    {
+        Assert.Throws<InvalidOperationException>(() => new OverpassQueryBuilder().Union(any => any.Nodes(One).Output()));
+    }
+
+    [Fact]
+    public void Except_NothingSelected_ShouldThrow()
+    {
+        Assert.Throws<InvalidOperationException>(() => new OverpassQueryBuilder().Nodes(One, "a").Except(other => other.Ways(One)));
     }
 
     private static void One(ElementFilter filter) => filter.WithId(1);

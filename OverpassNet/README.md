@@ -24,16 +24,24 @@ foreach (var road in result.Ways.Values)
 }
 ```
 
-**[Guide to writing queries](https://github.com/spoole95/OSM-RouteFinding/blob/master/docs/queries.md)**: every method with examples, and the Overpass QL it creates.
-
-Hand-written queries work too: `await client.GetAsync("node(25626681);out;")`.
-
-This package only wraps Overpass. To find routes, add `OverpassNet.Routing`.
+**[Guide to writing queries](https://github.com/spoole95/OSM-RouteFinding/blob/master/docs/queries.md)**: every method, with examples.
 
 Busy servers are retried with increasing delays. Pass an `ILogger<OverpassClient>` to see when that happens. Nothing is
 written to disk, and no internet access is needed when you use your own server.
 
 Every result has the licence details of its data in `Copyright`, `Attribution` and `License`.
+
+## Aim
+
+**Use OpenStreetMap data from .NET without having to learn the Overpass query language.**
+
+- Methods are named for what they do, and work the way .NET developers expect. For example, `Union` and `Except` match LINQ.
+- Mistakes are found in C#, before a query is sent, where possible.
+- Text and values are escaped, so they are safe to use in every method that isn't raw.
+- Anything C# can do just as well with the results, such as loops and grouping, is left to C#.
+- Raw Overpass is always there for people who want it, or know it better: `Raw(...)` in a query, or
+  `client.GetAsync("node(25626681);out;")`. Never put text from users in these, as it is sent as it is.
+- This package only gets data, with general lookups to read it. Anything for finding routes is in `OverpassNet.Routing`.
 
 ## Licence
 

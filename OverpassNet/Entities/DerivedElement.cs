@@ -5,7 +5,7 @@ namespace OverpassNet.Entities;
 
 /// <summary>
 /// An element created by the query rather than stored in OpenStreetMap,
-/// from <see cref="Query.OverpassQueryBuilder.Make"/> or <see cref="Query.OverpassQueryBuilder.Convert"/>.
+/// by using <c>make</c> or <c>convert</c> in a raw query.
 /// The calculated values are in <see cref="Element.Tags"/>.
 /// </summary>
 public class DerivedElement(long id) : Element(ElementType.Derived, id)

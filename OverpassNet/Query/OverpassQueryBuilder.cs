@@ -26,6 +26,7 @@ public class OverpassQueryBuilder
     private readonly List<string> _steps = [];
     private readonly bool _isBlock;
     private bool _hasOutput;
+    private bool _hasResults;
 
     public OverpassQueryBuilder()
     {
@@ -39,11 +40,12 @@ public class OverpassQueryBuilder
     #region Settings
 
     /// <summary>
-    /// How long the server may spend on the query, 180 seconds if not set. <c>[timeout:60]</c>
+    /// How long the server may spend on the query, 180 seconds if not set.
     /// </summary>
     /// <remarks>
     /// This doesn't change how long your app waits, which is <see cref="HttpClient.Timeout"/> (100 seconds by default).
     /// Asking for less can get a busy server to accept the query sooner.
+    /// <para>In Overpass: <c>[timeout:60]</c></para>
     /// </remarks>
     public OverpassQueryBuilder WithTimeout(TimeSpan timeout)
     {
@@ -55,8 +57,9 @@ public class OverpassQueryBuilder
     }
 
     /// <summary>
-    /// How much memory the server may use for the query, 512MB if not set. <c>[maxsize:1073741824]</c>
+    /// How much memory the server may use for the query, 512MB if not set.
     /// </summary>
+    /// <remarks>In Overpass: <c>[maxsize:1073741824]</c></remarks>
     public OverpassQueryBuilder WithMaxMemory(long bytes)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
@@ -64,8 +67,9 @@ public class OverpassQueryBuilder
     }
 
     /// <summary>
-    /// Only look inside a box, for every step that selects elements without a location of its own. <c>[bbox:south,west,north,east]</c>
+    /// Only look inside a box, for every step that selects elements without a location of its own.
     /// </summary>
+    /// <remarks>In Overpass: <c>[bbox:south,west,north,east]</c></remarks>
     public OverpassQueryBuilder WithinBox(BoundingBox box) => AddSetting($"[bbox:{Format(box)}]");
 
     /// <inheritdoc cref="WithinBox(BoundingBox)"/>
@@ -73,8 +77,9 @@ public class OverpassQueryBuilder
         WithinBox(new BoundingBox(south, west, north, east));
 
     /// <summary>
-    /// Query the map as it was on a date. Needs a server that stores history. <c>[date:"2020-01-01T00:00:00Z"]</c>
+    /// Query the map as it was on a date. Needs a server that stores history.
     /// </summary>
+    /// <remarks>In Overpass: <c>[date:"2020-01-01T00:00:00Z"]</c></remarks>
     public OverpassQueryBuilder AsOf(DateTimeOffset date) => AddSetting($"[date:\"{Format(date)}\"]");
 
     #endregion
@@ -82,52 +87,57 @@ public class OverpassQueryBuilder
     #region Selecting elements
 
     /// <summary>
-    /// Select nodes: single points, such as a bus stop, or a bend in a road. <c>node</c>
+    /// Select nodes: single points, such as a bus stop, or a bend in a road.
     /// </summary>
+    /// <remarks>In Overpass: <c>node</c></remarks>
     /// <param name="filter">Which nodes to select</param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
     public OverpassQueryBuilder Nodes(Action<ElementFilter> filter, string? into = null) => Select("node", filter, into);
 
     /// <summary>
-    /// Select ways: lines and outlines, such as a road, river or building. <c>way</c>
+    /// Select ways: lines and outlines, such as a road, river or building.
     /// </summary>
     /// <remarks>
     /// Ways only have the ids of their nodes. To get positions too, follow with <see cref="IncludeMembers"/>
     /// or output with <see cref="OutputGeometry.Full"/>.
+    /// <para>In Overpass: <c>way</c></para>
     /// </remarks>
     /// <param name="filter">Which ways to select</param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
     public OverpassQueryBuilder Ways(Action<ElementFilter> filter, string? into = null) => Select("way", filter, into);
 
     /// <summary>
-    /// Select relations: groups of other elements, such as a bus route or county boundary. <c>rel</c>
+    /// Select relations: groups of other elements, such as a bus route or county boundary.
     /// </summary>
+    /// <remarks>In Overpass: <c>rel</c></remarks>
     /// <param name="filter">Which relations to select</param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
     public OverpassQueryBuilder Relations(Action<ElementFilter> filter, string? into = null) => Select("rel", filter, into);
 
     /// <summary>
-    /// Select nodes, ways and relations. Useful for places, which can be mapped as any of them. <c>nwr</c>
+    /// Select nodes, ways and relations. Useful for places, which can be mapped as any of them.
     /// </summary>
+    /// <remarks>In Overpass: <c>nwr</c></remarks>
     /// <param name="filter">Which elements to select</param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
     public OverpassQueryBuilder AllTypes(Action<ElementFilter> filter, string? into = null) => Select("nwr", filter, into);
 
     /// <summary>
-    /// Select areas, to look inside with <see cref="ElementFilter.InArea"/>. <c>area</c>
+    /// Select areas, to look inside with <see cref="ElementFilter.InArea"/>.
     /// </summary>
     /// <remarks>
     /// Several places can share a name, so add other tags such as <c>admin_level</c>. When you know the id of a boundary
     /// relation, <see cref="ElementFilter.InAreaOfRelation"/> is simpler and exact.
+    /// <para>In Overpass: <c>area</c></para>
     /// </remarks>
     /// <param name="filter">Which areas to select</param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
     public OverpassQueryBuilder Areas(Action<ElementFilter> filter, string? into = null) => Select("area", filter, into);
 
     /// <summary>
-    /// Select everything that surrounds a point, such as its town, county and country. <c>is_in(52.63,-1.13)</c>
+    /// Select everything that surrounds a point, such as its town, county and country.
     /// </summary>
-    /// <remarks>Newer servers return closed ways as ways, and relations as areas</remarks>
+    /// <remarks>Newer servers return closed ways as ways, and relations as areas. In Overpass: <c>is_in(52.63,-1.13)</c></remarks>
     /// <param name="lat"></param>
     /// <param name="lon"></param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
@@ -135,166 +145,120 @@ public class OverpassQueryBuilder
         AddStep($"is_in({Format(lat)},{Format(lon)}){Into(into)};");
 
     /// <summary>
-    /// Get the areas made from the ways and relations in a set. <c>map_to_area</c>
+    /// Get the areas made from the ways and relations in a set.
     /// </summary>
+    /// <remarks>In Overpass: <c>map_to_area</c></remarks>
     /// <param name="from">Name of the set to use, or null for the previous results</param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
-    public OverpassQueryBuilder ToAreas(string? from = null, string? into = null) => AddStep($"{From(from)}map_to_area{Into(into)};");
+    public OverpassQueryBuilder ToAreas(string? from = null, string? into = null) => AddStep($"{Input(from)}map_to_area{Into(into)};");
 
     #endregion
 
     #region Following links
 
     /// <summary>
-    /// Add everything the previous results are made of: the nodes of ways, and the members of relations. <c>(._;&gt;;)</c>
+    /// Add everything the previous results are made of: the nodes of ways, and the members of relations.
     /// </summary>
-    /// <remarks>Needed to draw ways or find routes, unless you output with <see cref="OutputGeometry.Full"/></remarks>
+    /// <remarks>Needed to draw ways or find routes, unless you output with <see cref="OutputGeometry.Full"/>. In Overpass: <c>(._;&gt;;)</c></remarks>
     /// <param name="from">Name of the set to use, or null for the previous results</param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
     public OverpassQueryBuilder IncludeMembers(string? from = null, string? into = null) => Include(">", from, into);
 
     /// <summary>
-    /// Add the ways and relations that contain the previous results. <c>(._;&lt;;)</c>
+    /// Add the ways and relations that contain the previous results.
     /// </summary>
+    /// <remarks>In Overpass: <c>(._;&lt;;)</c></remarks>
     /// <param name="from">Name of the set to use, or null for the previous results</param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
     public OverpassQueryBuilder IncludeParents(string? from = null, string? into = null) => Include("<", from, into);
 
     /// <summary>
     /// <b>Replace</b> the previous results with what they are made of: the nodes of ways, and the nodes and ways of relations.
-    /// To keep them as well, use <see cref="IncludeMembers"/>. <c>&gt;</c>
+    /// To keep them as well, use <see cref="IncludeMembers"/>.
     /// </summary>
+    /// <remarks>In Overpass: <c>&gt;</c></remarks>
     /// <param name="from">Name of the set to use, or null for the previous results</param>
     /// <param name="includeNestedRelations">Also follow relations inside relations. <c>&gt;&gt;</c></param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
     public OverpassQueryBuilder Members(string? from = null, bool includeNestedRelations = false, string? into = null) =>
-        AddStep($"{From(from)}{(includeNestedRelations ? ">>" : ">")}{Into(into)};");
+        AddStep($"{Input(from)}{(includeNestedRelations ? ">>" : ">")}{Into(into)};");
 
     /// <summary>
     /// <b>Replace</b> the previous results with the ways and relations that contain them.
-    /// To keep them as well, use <see cref="IncludeParents"/>. <c>&lt;</c>
+    /// To keep them as well, use <see cref="IncludeParents"/>.
     /// </summary>
+    /// <remarks>In Overpass: <c>&lt;</c></remarks>
     /// <param name="from">Name of the set to use, or null for the previous results</param>
     /// <param name="includeNestedRelations">Also follow relations inside relations. <c>&lt;&lt;</c></param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
     public OverpassQueryBuilder Parents(string? from = null, bool includeNestedRelations = false, string? into = null) =>
-        AddStep($"{From(from)}{(includeNestedRelations ? "<<" : "<")}{Into(into)};");
+        AddStep($"{Input(from)}{(includeNestedRelations ? "<<" : "<")}{Into(into)};");
 
     #endregion
 
     #region Combining
 
     /// <summary>
-    /// Combine the results of several steps, each element once. <c>(node[...]; way[...];)</c>
+    /// Add the results of other steps to the previous results, each element once.
     /// </summary>
+    /// <remarks>In Overpass: <c>(._; way[...];)</c></remarks>
     /// <example>
     /// <code>
-    /// .Union(any => any
-    ///     .Nodes(node => node.WithTag("amenity", "pub").InBox(box))
-    ///     .Ways(way => way.WithTag("tourism", "hotel").InBox(box)))
+    /// .Nodes(node => node.WithTag("amenity", "pub").InBox(box))
+    /// .Union(other => other.Ways(way => way.WithTag("tourism", "hotel").InBox(box)))
     /// </code>
     /// </example>
-    /// <param name="steps">Steps to combine the results of</param>
+    /// <param name="other">Steps to add the results of. The results of every step are added, not only the last</param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
-    public OverpassQueryBuilder Union(Action<OverpassQueryBuilder> steps, string? into = null) =>
-        AddSteps(["(", .. Indent(Block(steps, nameof(steps))), $"){Into(into)};"]);
+    public OverpassQueryBuilder Union(Action<OverpassQueryBuilder> other, string? into = null)
+    {
+        //Without results of its own, the previous results inside a block would be those from outside it
+        List<string> previous = _hasResults ? ["  ._;"] : [];
+        return AddSteps(["(", .. previous, .. Indent(Block(other, nameof(other))), $"){Into(into)};"]);
+    }
 
     /// <summary>
-    /// Select elements, then take some away. <c>(way[...]; - way[...];)</c>
+    /// Take the results of other steps away from the previous results.
     /// </summary>
-    /// <param name="steps">Selects the elements to start with</param>
-    /// <param name="except">Selects the elements to take away</param>
+    /// <remarks>In Overpass: <c>(._; - way[...];)</c></remarks>
+    /// <example>
+    /// <code>
+    /// .Ways(way => way.WithTag("highway").InBox(box))
+    /// .Except(other => other.Ways(way => way.WithTag("highway", "footway").InBox(box)))
+    /// </code>
+    /// </example>
+    /// <param name="other">Steps that select what to take away. The results of every step are used, not only the last</param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
-    public OverpassQueryBuilder Difference(Action<OverpassQueryBuilder> steps, Action<OverpassQueryBuilder> except, string? into = null) =>
-        AddSteps(["(", .. Indent(SingleStep(Block(steps, nameof(steps)))), "  -", .. Indent(SingleStep(Block(except, nameof(except)))), $"){Into(into)};"]);
+    /// <exception cref="InvalidOperationException">There are no previous results</exception>
+    public OverpassQueryBuilder Except(Action<OverpassQueryBuilder> other, string? into = null)
+    {
+        if (!_hasResults)
+        {
+            throw new InvalidOperationException($"There is nothing to take away from. Select elements before {nameof(Except)}()");
+        }
+        return AddSteps(["(", "  ._;", "  -", .. Indent(SingleStep(Block(other, nameof(other)))), $"){Into(into)};"]);
+    }
 
     /// <summary>
-    /// Use a stored set as the previous results, or inside a <see cref="Union"/> to add it. <c>.roads;</c>
+    /// Use a stored set as the previous results, or inside <see cref="Union"/> or <see cref="Except"/>.
     /// </summary>
+    /// <remarks>In Overpass: <c>.roads;</c></remarks>
     /// <param name="name">Name of the set</param>
-    /// <param name="into">Name of the set to copy it to, or null for the previous results</param>
-    public OverpassQueryBuilder Set(string name, string? into = null)
+    public OverpassQueryBuilder From(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        return AddStep($"{SetName(name)}->{(into == null ? "._" : SetName(into))};");
+        _hasResults = true;
+        return AddStep($"{SetName(name)}->._;");
     }
-
-    /// <summary>
-    /// Run steps once for each element in a set, with only that element as the previous results. <c>foreach{...}</c>
-    /// </summary>
-    /// <param name="steps">Steps to run</param>
-    /// <param name="from">Name of the set to go through, or null for the previous results</param>
-    /// <param name="into">Name of the set to put each element in, or null for the previous results</param>
-    public OverpassQueryBuilder ForEach(Action<OverpassQueryBuilder> steps, string? from = null, string? into = null) =>
-        AddBlock($"foreach{SetName(from)}{Into(into)}", steps);
-
-    /// <summary>
-    /// Group a set by the value of an expression, and run steps once for each group. <c>for(t["highway"]){...}</c>
-    /// </summary>
-    /// <param name="expression">Overpass evaluator, sent as it is. Its value is <c>_.val</c> in expressions inside the steps</param>
-    /// <param name="steps">Steps to run</param>
-    /// <param name="from">Name of the set to group, or null for the previous results</param>
-    /// <param name="into">Name of the set to put each group in, or null for the previous results</param>
-    public OverpassQueryBuilder ForEachGroup(string expression, Action<OverpassQueryBuilder> steps, string? from = null, string? into = null) =>
-        AddBlock($"for{SetName(from)}{Into(into)}({expression})", steps);
-
-    /// <summary>
-    /// Run steps only when an expression is true. <c>if(count(ways)&gt;0){...}else{...}</c>
-    /// </summary>
-    /// <param name="expression">Overpass evaluator, sent as it is</param>
-    /// <param name="then">Steps to run when it is true</param>
-    /// <param name="otherwise">Steps to run when it is not, or null for none</param>
-    public OverpassQueryBuilder If(string expression, Action<OverpassQueryBuilder> then, Action<OverpassQueryBuilder>? otherwise = null)
-    {
-        List<string> lines = [$"if({expression}){{", .. Indent(Block(then, nameof(then)))];
-        if (otherwise != null)
-        {
-            lines.AddRange(["}else{", .. Indent(Block(otherwise, nameof(otherwise)))]);
-        }
-        return AddSteps([.. lines, "};"]);
-    }
-
-    /// <summary>
-    /// Repeat steps, adding what they find to the previous results, until nothing new is found.
-    /// Such as following a river from one way to the next. <c>complete(100){...}</c>
-    /// </summary>
-    /// <param name="steps">Steps to repeat</param>
-    /// <param name="maxRepeats">Most times to repeat, up to 4096</param>
-    public OverpassQueryBuilder RepeatUntilComplete(Action<OverpassQueryBuilder> steps, int maxRepeats = 4096) =>
-        AddBlock($"complete({maxRepeats})", steps);
-
-    #endregion
-
-    #region Calculating
-
-    /// <summary>
-    /// Create one element with values calculated from sets, such as a total length.
-    /// Read it from <see cref="ElementCollection.Derived"/>. <c>make total length=sum(length())</c>
-    /// </summary>
-    /// <example><code>.Make("total", ("roads", "count(ways)"), ("metres", "sum(length())"))</code></example>
-    /// <param name="type">Name for the type of element, using letters, numbers and underscores</param>
-    /// <param name="values">Tag to put each value in, and an Overpass evaluator that is sent as it is</param>
-    public OverpassQueryBuilder Make(string type, params (string Tag, string Expression)[] values) => AddStep($"make {Values(type, values)};");
-
-    /// <summary>
-    /// Replace each element with one that has values calculated from it.
-    /// Read them from <see cref="ElementCollection.Derived"/>. <c>convert road name=t["name"]</c>
-    /// </summary>
-    /// <remarks>
-    /// Tags starting with <c>::</c> are special: <c>::id</c> sets the id, <c>::geom</c> the geometry, and <c>::</c> every tag (<c>("::", "::")</c> copies them all).
-    /// </remarks>
-    /// <example><code>.Convert("road", ("::id", "id()"), ("name", "t[\"name\"]"), ("metres", "length()"))</code></example>
-    /// <param name="type">Name for the type of element, using letters, numbers and underscores</param>
-    /// <param name="values">Tag to put each value in, and an Overpass evaluator that is sent as it is</param>
-    public OverpassQueryBuilder Convert(string type, params (string Tag, string Expression)[] values) => AddStep($"convert {Values(type, values)};");
 
     #endregion
 
     #region Output
 
     /// <summary>
-    /// Return the previous results. Can be used more than once in a query. <c>out body qt;</c>
+    /// Return the previous results. Can be used more than once in a query.
     /// </summary>
+    /// <remarks>In Overpass: <c>out body qt;</c></remarks>
     /// <param name="detail">Which details of each element to return</param>
     /// <param name="geometry">Positions to add to ways and relations</param>
     /// <param name="order">Order to return the elements in</param>
@@ -318,7 +282,7 @@ public class OverpassQueryBuilder
             throw new ArgumentOutOfRangeException(nameof(limit), limit, "Must be at least one");
         }
 
-        var step = $"{From(from)}out " + detail switch
+        var step = $"{Input(from)}out " + detail switch
         {
             OutputDetail.Body => "body",
             OutputDetail.Ids => "ids",
@@ -342,31 +306,45 @@ public class OverpassQueryBuilder
             _ => throw new ArgumentOutOfRangeException(nameof(order), order, null)
         };
 
-        _hasOutput = true;
-        return AddStep($"{step}{(limit == null ? "" : $" {limit}")};");
+        return AddOutput($"{step}{(limit == null ? "" : $" {limit}")};");
     }
 
     /// <summary>
     /// Return how many elements are in the previous results, instead of the elements.
-    /// Read it from <see cref="ElementCollection.Counts"/>. <c>out count;</c>
+    /// Read it from <see cref="ElementCollection.Counts"/>.
     /// </summary>
-    /// <remarks>A quick way to check the size of a query before running it in full</remarks>
+    /// <remarks>A quick way to check the size of a query before running it in full. In Overpass: <c>out count;</c></remarks>
     /// <param name="from">Name of the set to count, or null for the previous results</param>
     public OverpassQueryBuilder OutputCount(string? from = null)
     {
-        _hasOutput = true;
-        return AddStep($"{From(from)}out count;");
+        return AddOutput($"{Input(from)}out count;");
+    }
+
+    /// <summary>
+    /// Return the total length of the ways and relations in the previous results, instead of the elements.
+    /// Read it from <see cref="ElementCollection.TotalLengths"/>.
+    /// </summary>
+    /// <remarks>In Overpass: <c>make total_length metres=sum(length()); out;</c></remarks>
+    /// <param name="from">Name of the set to measure, or null for the previous results</param>
+    public OverpassQueryBuilder OutputTotalLength(string? from = null)
+    {
+        //Stored in a set, so the previous results can still be used
+        const string type = ElementCollection.TotalLengthType;
+        var set = from == null ? "" : SetName(from)[1..] + ".";
+        return AddOutput($"make {type} metres={set}sum(length())->.{type};").AddOutput($".{type} out tags;");
     }
 
     #endregion
 
     /// <summary>
-    /// Add any other Overpass statement, sent as it is including its semicolon
+    /// Add a statement written in Overpass QL, including its semicolon, for anything without a method of its own
     /// </summary>
+    /// <remarks><b>Never include text from users.</b> It is sent as it is, so they could change the query. The other methods are safe</remarks>
     public OverpassQueryBuilder Raw(string statement)
     {
-        //It may include its own output, there is no way to tell without understanding it
+        //It may include its own output or results, there is no way to tell without understanding it
         _hasOutput = true;
+        _hasResults = true;
         return AddStep(statement);
     }
 
@@ -402,18 +380,16 @@ public class OverpassQueryBuilder
         return AddSteps(["(", $"  {set};", $"  {set} {recurse};", $"){Into(into)};"]);
     }
 
-    private static string Values(string type, (string Tag, string Expression)[] values)
+    private static string Input(string? set) => set == null ? "" : SetName(set) + " ";
+
+    /// <summary>
+    /// Where a step puts its results
+    /// </summary>
+    private string Into(string? set)
     {
-        if (values.Length == 0)
-        {
-            throw new ArgumentException("At least one value is needed", nameof(values));
-        }
-        return $"{Name(type)} {string.Join(',', values.Select(x => $"{CreatedTag(x.Tag)}={x.Expression}"))}";
+        _hasResults |= set == null;
+        return set == null ? "" : "->" + SetName(set);
     }
-
-    private static string From(string? set) => set == null ? "" : SetName(set) + " ";
-
-    private static string Into(string? set) => set == null ? "" : "->" + SetName(set);
 
     private static IEnumerable<string> Indent(IEnumerable<string> lines) => lines.Select(x => "  " + x);
 
@@ -426,7 +402,6 @@ public class OverpassQueryBuilder
         {
             throw new ArgumentException("At least one step is needed", name);
         }
-        _hasOutput |= block._hasOutput;
         return block._steps;
     }
 
@@ -434,9 +409,6 @@ public class OverpassQueryBuilder
     /// Overpass only allows one step on each side of a difference, so combine them if there are more
     /// </summary>
     private static List<string> SingleStep(List<string> lines) => lines.Count == 1 ? lines : ["(", .. Indent(lines), ");"];
-
-    private OverpassQueryBuilder AddBlock(string start, Action<OverpassQueryBuilder> steps) =>
-        AddSteps([start + "{", .. Indent(Block(steps, nameof(steps))), "};"]);
 
     private OverpassQueryBuilder AddSetting(string setting)
     {
@@ -446,6 +418,16 @@ public class OverpassQueryBuilder
         }
         _settings.Add(setting);
         return this;
+    }
+
+    private OverpassQueryBuilder AddOutput(string step)
+    {
+        if (_isBlock)
+        {
+            throw new InvalidOperationException("Output can't be used inside another step");
+        }
+        _hasOutput = true;
+        return AddStep(step);
     }
 
     private OverpassQueryBuilder AddStep(string step)

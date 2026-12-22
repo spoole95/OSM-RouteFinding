@@ -6,28 +6,33 @@ namespace OverpassNet.Query;
 public enum OutputDetail
 {
     /// <summary>
-    /// Everything needed to use the data: ids, positions of nodes, nodes of ways, members of relations and tags. <c>out body</c>
+    /// Everything needed to use the data: ids, positions of nodes, nodes of ways, members of relations and tags.
     /// </summary>
+    /// <remarks>In Overpass: <c>out body</c></remarks>
     Body,
 
     /// <summary>
-    /// Only ids. <c>out ids</c>
+    /// Only ids.
     /// </summary>
+    /// <remarks>In Overpass: <c>out ids</c></remarks>
     Ids,
 
     /// <summary>
-    /// Like <see cref="Body"/> without tags. <c>out skel</c>
+    /// Like <see cref="Body"/> without tags.
     /// </summary>
+    /// <remarks>In Overpass: <c>out skel</c></remarks>
     Skeleton,
 
     /// <summary>
-    /// Only ids and tags. <c>out tags</c>
+    /// Only ids and tags.
     /// </summary>
+    /// <remarks>In Overpass: <c>out tags</c></remarks>
     Tags,
 
     /// <summary>
-    /// <see cref="Body"/> plus who last changed each element and when. Needs a server that stores it. <c>out meta</c>
+    /// <see cref="Body"/> plus who last changed each element and when. Needs a server that stores it.
     /// </summary>
+    /// <remarks>In Overpass: <c>out meta</c></remarks>
     Metadata
 }
 
@@ -42,18 +47,21 @@ public enum OutputGeometry
     None,
 
     /// <summary>
-    /// One point in the middle of each element, such as for a marker. It may not be on the element. <c>center</c>
+    /// One point in the middle of each element, such as for a marker. It may not be on the element.
     /// </summary>
+    /// <remarks>In Overpass: <c>center</c></remarks>
     Center,
 
     /// <summary>
-    /// The box around each element. <c>bb</c>
+    /// The box around each element.
     /// </summary>
+    /// <remarks>In Overpass: <c>bb</c></remarks>
     Bounds,
 
     /// <summary>
-    /// Every position along each element, for drawing without fetching the nodes. <c>geom</c>
+    /// Every position along each element, for drawing without fetching the nodes.
     /// </summary>
+    /// <remarks>In Overpass: <c>geom</c></remarks>
     Full
 }
 
@@ -63,12 +71,14 @@ public enum OutputGeometry
 public enum OutputOrder
 {
     /// <summary>
-    /// Grouped by location. Much faster for large results. <c>qt</c>
+    /// Grouped by location. Much faster for large results.
     /// </summary>
+    /// <remarks>In Overpass: <c>qt</c></remarks>
     Location,
 
     /// <summary>
-    /// By type then id. <c>asc</c>
+    /// By type then id.
     /// </summary>
+    /// <remarks>In Overpass: <c>asc</c></remarks>
     Id
 }

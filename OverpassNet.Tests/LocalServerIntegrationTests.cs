@@ -58,17 +58,20 @@ public class LocalServerIntegrationTests
         { "relations of ways", x => x.Ways(way => Roads(way)).Relations(rel => rel.ContainingWays()) },
         { "members with a role", x => x.Relations(rel => rel.WithTag("type", "route").InBox(MarketHarborough)).Ways(way => way.PartOfRelations(role: "")) },
         { "ways of nodes", x => x.Nodes(node => node.WithTag("highway", "crossing").InBox(MarketHarborough)).Ways(way => way.ContainingNodes()) },
-        { "expression", x => x.Ways(way => Roads(way).Where("length() > 500")) },
+        { "longer than", x => x.Ways(way => Roads(way).LongerThan(500)) },
+        { "shorter than", x => x.Ways(way => Roads(way).ShorterThan(20)) },
+        { "closed", x => x.Ways(way => Roads(way).IsClosed()) },
+        { "raw filter", x => x.Ways(way => Roads(way).Raw("(if:count_tags() > 5)")) },
         { "parents", x => x.Ways(way => Roads(way), "roads").Parents("roads") },
         { "nested parents", x => x.Ways(way => Roads(way)).Parents(includeNestedRelations: true) },
         { "include parents", x => x.Ways(way => Roads(way)).IncludeParents() },
         { "members", x => x.Ways(way => Roads(way)).Members(includeNestedRelations: true) },
-        { "named members", x => x.Ways(way => Roads(way), "roads").IncludeMembers("roads", "all").Set("all") },
+        { "named members", x => x.Ways(way => Roads(way), "roads").IncludeMembers("roads", "all").From("all") },
         { "union", x => x.Union(any => any.Nodes(node => node.WithTag("amenity").InBox(MarketHarborough)).Ways(way => Roads(way))) },
-        { "union of sets", x => x.Nodes(node => node.WithTag("amenity").InBox(MarketHarborough), "a").Ways(way => Roads(way), "b").Union(any => any.Set("a").Set("b")) },
-        { "difference", x => x.Difference(from => from.Ways(way => Roads(way)), except => except.Ways(way => way.WithTag("highway", "footway").InBox(MarketHarborough))) },
-        { "difference of several", x => x.Difference(from => from.Ways(way => Roads(way)).Members(), except => except.Ways(way => way.WithTag("highway", "footway").InBox(MarketHarborough)).Members()) },
-        { "repeat", x => x.Ways(way => way.WithTag("highway", "primary").InBox(MarketHarborough)).RepeatUntilComplete(each => each.Ways(way => way.WithTag("highway", "primary").AroundSet(20).InBox(MarketHarborough)), 5) },
+        { "union of sets", x => x.Nodes(node => node.WithTag("amenity").InBox(MarketHarborough), "a").Ways(way => Roads(way), "b").Union(any => any.From("a").From("b")) },
+        { "difference", x => x.Ways(way => Roads(way)).Except(other => other.Ways(way => way.WithTag("highway", "footway").InBox(MarketHarborough))) },
+        { "difference of several", x => x.Ways(way => Roads(way)).IncludeMembers().Except(other => other.Ways(way => way.WithTag("highway", "footway").InBox(MarketHarborough)).Members()) },
+        { "union with previous", x => x.Nodes(node => node.WithTag("amenity").InBox(MarketHarborough)).Union(other => other.Ways(way => Roads(way))) },
         { "settings", x => x.WithTimeout(TimeSpan.FromSeconds(30)).WithMaxMemory(100_000_000).WithinBox(MarketHarborough).AllTypes(any => any.WithTag("amenity")) },
         { "raw", x => x.Raw("node(25626681);") }
     };
@@ -85,11 +88,12 @@ public class LocalServerIntegrationTests
     }
 
     [Fact]
-    public async Task Difference_TakesElementsAway()
+    public async Task Except_TakesElementsAway()
     {
         var all = await _client.GetAsync(new OverpassQueryBuilder().Ways(way => Roads(way)).Output(OutputDetail.Tags));
         var some = await _client.GetAsync(new OverpassQueryBuilder()
-            .Difference(from => from.Ways(way => Roads(way)), except => except.Ways(way => way.WithTag("highway", "footway").InBox(MarketHarborough)))
+            .Ways(way => Roads(way))
+            .Except(other => other.Ways(way => way.WithTag("highway", "footway").InBox(MarketHarborough)))
             .Output(OutputDetail.Tags));
 
         Assert.Equal(all.Ways.Values.Where(x => x.Tags!["highway"] != "footway").Select(x => x.Id).Order(), some.Ways.Values.Select(x => x.Id).Order());
@@ -138,54 +142,44 @@ public class LocalServerIntegrationTests
     }
 
     [Fact]
-    public async Task Make_ReturnsCalculatedValues()
+    public async Task Union_AddsToPreviousResults()
     {
         var result = await _client.GetAsync(new OverpassQueryBuilder()
-            .Ways(way => Roads(way))
-            .Make("total", ("number of roads", "count(ways)"), ("metres", "sum(length())"))
-            .Output());
+            .Nodes(node => node.WithTag("amenity").InBox(MarketHarborough)).OutputCount()
+            .Ways(way => Roads(way), "roads").OutputCount("roads")
+            .Union(other => other.From("roads")).OutputCount());
 
-        var total = Assert.Single(result.Derived);
-        Assert.Equal("total", total.DerivedType);
-        Assert.True(int.Parse(total.Tags!["number of roads"]) > 100);
+        var counts = result.Counts.Select(x => x.Total).ToArray();
+        Assert.Equal(counts[0] + counts[1], counts[2]);
     }
 
     [Fact]
-    public async Task Convert_ReturnsElementForEach()
+    public async Task OutputTotalLength_KeepsPreviousResults()
+    {
+        var result = await _client.GetAsync(new OverpassQueryBuilder()
+            .Ways(way => Roads(way), "roads")
+            .From("roads")
+            .OutputTotalLength()
+            .OutputTotalLength("roads")
+            .OutputCount());
+
+        var lengths = result.TotalLengths.ToArray();
+        Assert.Equal(2, lengths.Length);
+        Assert.InRange(lengths[0], 10_000, 1_000_000);
+        Assert.Equal(lengths[0], lengths[1]);
+        Assert.True(Assert.Single(result.Counts).Ways > 100);
+    }
+
+    [Fact]
+    public async Task Raw_CanCreateElements()
     {
         var result = await _client.GetAsync(new OverpassQueryBuilder()
             .Ways(way => way.WithTag("highway", "primary").InBox(MarketHarborough))
-            .Convert("road", ("::id", "id()"), ("::geom", "geom()"), ("name", "t[\"name\"]"))
+            .Raw("convert road ::id=id(),::geom=geom(),name=t[\"name\"];")
             .Output(geometry: OutputGeometry.Full));
 
         Assert.NotEmpty(result.Derived);
         Assert.All(result.Derived, road => Assert.Equal("LineString", road.Geometry!.Value.GetProperty("type").GetString()));
-    }
-
-    [Fact]
-    public async Task Convert_CanCopyEveryTag()
-    {
-        var result = await _client.GetAsync(new OverpassQueryBuilder()
-            .Ways(way => way.WithTag("highway", "primary").InBox(MarketHarborough))
-            .Convert("road", ("::", "::"))
-            .Output());
-
-        Assert.NotEmpty(result.Derived);
-        Assert.All(result.Derived, road => Assert.Equal("primary", road.Tags!["highway"]));
-    }
-
-    [Fact]
-    public async Task Blocks_RunTheirSteps()
-    {
-        var result = await _client.GetAsync(new OverpassQueryBuilder()
-            .Ways(way => Roads(way), "roads")
-            .ForEachGroup("t[\"highway\"]", group => group.Make("group", ("highway", "_.val"), ("count", "count(ways)")).Output(), "roads")
-            .Ways(way => way.WithTag("highway", "primary").InBox(MarketHarborough), "main")
-            .ForEach(each => each.Output(OutputDetail.Ids), "main")
-            .If("main.count(ways) > 0", then => then.Set("main").OutputCount(), otherwise => otherwise.Nodes(node => node.WithId(1)).Output()));
-
-        Assert.Contains(result.Derived, group => group.Tags!["highway"] == "primary" && group.Tags["count"] == result.Ways.Count.ToString());
-        Assert.Equal(result.Ways.Count, Assert.Single(result.Counts).Ways);
     }
 
     [Theory]
