@@ -1,5 +1,6 @@
 using OverpassNet.Entities;
 using OverpassNet.Query;
+using OverpassNet.Tags;
 
 namespace OverpassNet.Tests;
 
@@ -11,23 +12,23 @@ public static class ExampleQueries
     private static readonly BoundingBox box = new(South: 52.47, West: -0.93, North: 52.485, East: -0.91);
 
     public static OverpassQueryBuilder CafesNearby() => new OverpassQueryBuilder()
-        .AllTypes(place => place.WithTag("amenity", "cafe").Around(1000, 52.4777, -0.9209))
+        .AllTypes(place => place.WithTag(Amenity.Cafe).Around(1000, 52.4777, -0.9209))
         .Output(geometry: OutputGeometry.Center);
 
     public static OverpassQueryBuilder SupermarketsWithOpeningHours() => new OverpassQueryBuilder()
-        .AllTypes(shop => shop.WithTag("shop", "supermarket").WithTag("opening_hours").InBox(box))
+        .AllTypes(shop => shop.WithTag(Shop.Supermarket).WithTag("opening_hours").InBox(box))
         .Output(OutputDetail.Tags, OutputGeometry.Center);
 
     public static OverpassQueryBuilder AccessibleToilets() => new OverpassQueryBuilder()
         .AllTypes(toilet => toilet
-            .WithTag("amenity", "toilets")
+            .WithTag(Amenity.Toilets)
             .WithTag("wheelchair", "yes", "designated")
-            .WithoutTag("access", "private", "customers")
+            .WithoutTag(Access.Private | Access.Customers)
             .InAreaOfRelation(8485220))
         .Output(geometry: OutputGeometry.Center);
 
     public static OverpassQueryBuilder ChargingPoints() => new OverpassQueryBuilder()
-        .AllTypes(point => point.WithTag("amenity", "charging_station").InAreaOfRelation(8485220))
+        .AllTypes(point => point.WithTag(Amenity.ChargingStation).InAreaOfRelation(8485220))
         .Output(geometry: OutputGeometry.Center);
 
     public static OverpassQueryBuilder StreetsByName() => new OverpassQueryBuilder()
@@ -35,14 +36,14 @@ public static class ExampleQueries
         .Output(OutputDetail.Tags, OutputGeometry.Center);
 
     public static OverpassQueryBuilder PubsByTheCanal() => new OverpassQueryBuilder()
-        .Ways(way => way.WithTag("waterway", "canal").InAreaOfRelation(8485220), into: "canals")
-        .AllTypes(pub => pub.WithTag("amenity", "pub").AroundSet(100, "canals"))
+        .Ways(way => way.WithTag(Waterway.Canal).InAreaOfRelation(8485220), into: "canals")
+        .AllTypes(pub => pub.WithTag(Amenity.Pub).AroundSet(100, "canals"))
         .Output(geometry: OutputGeometry.Center);
 
     public static OverpassQueryBuilder PlaygroundsInParks() => new OverpassQueryBuilder()
-        .Ways(way => way.WithTag("leisure", "park").InAreaOfRelation(8485220))
+        .Ways(way => way.WithTag(Leisure.Park).InAreaOfRelation(8485220))
         .ToAreas(into: "parks")
-        .AllTypes(playground => playground.WithTag("leisure", "playground").InArea("parks"))
+        .AllTypes(playground => playground.WithTag(Leisure.Playground).InArea("parks"))
         .Output(geometry: OutputGeometry.Center);
 
     public static OverpassQueryBuilder WhereAmI() => new OverpassQueryBuilder()
@@ -59,7 +60,7 @@ public static class ExampleQueries
         .Output(geometry: OutputGeometry.Full);
 
     public static OverpassQueryBuilder CyclingRoutes() => new OverpassQueryBuilder()
-        .Ways(way => way.WithTag("highway", "cycleway").InBox(box))
+        .Ways(way => way.WithTag(Highway.Cycleway).InBox(box))
         .Union(other => other.Ways(way => way.WithTag("highway").WithTag("bicycle", "designated").InBox(box)))
         .OutputTotalLength()
         .Output(geometry: OutputGeometry.Full);
@@ -74,16 +75,15 @@ public static class ExampleQueries
 
     public static OverpassQueryBuilder DrivableRoads() => new OverpassQueryBuilder()
         .Ways(way => way
-            .WithTag("highway")
-            .WithoutTag("highway", "footway", "path", "cycleway", "bridleway", "steps", "pedestrian")
-            .WithoutTag("access", "no", "private")
+            .WithTag(Highway.ForCars)
+            .WithoutTag(Access.No | Access.Private)
             .InBox(box))
         .IncludeMembers()
         .Output();
 
     public static OverpassQueryBuilder BusStopsOnRoutes() => new OverpassQueryBuilder()
         .Relations(route => route.WithTag("type", "route").WithTag("route", "bus").InBox(box))
-        .Nodes(stop => stop.PartOfRelations().WithTag("highway", "bus_stop").InBox(box))
+        .Nodes(stop => stop.PartOfRelations().WithTag(Highway.BusStop).InBox(box))
         .Output();
 
     public static OverpassQueryBuilder DeadEnds() => new OverpassQueryBuilder()
@@ -92,7 +92,7 @@ public static class ExampleQueries
         .Output();
 
     public static OverpassQueryBuilder UnnamedStreets() => new OverpassQueryBuilder()
-        .Ways(way => way.WithTag("highway", "residential").WithoutTag("name").InAreaOfRelation(8485220))
+        .Ways(way => way.WithTag(Highway.Residential).WithoutTag("name").InAreaOfRelation(8485220))
         .Output(OutputDetail.Tags, OutputGeometry.Center);
 
     public static OverpassQueryBuilder LongWalks() => new OverpassQueryBuilder()

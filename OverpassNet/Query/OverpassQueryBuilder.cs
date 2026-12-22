@@ -15,7 +15,7 @@ namespace OverpassNet.Query;
 /// All main roads in a box, with the nodes needed to draw them or find a route:
 /// <code>
 /// var query = new OverpassQueryBuilder()
-///     .Ways(way => way.WithTag("highway", "primary", "secondary").InBox(52.46, -0.96, 52.50, -0.88))
+///     .Ways(way => way.WithTag(Highway.Primary | Highway.Secondary).InBox(52.46, -0.96, 52.50, -0.88))
 ///     .IncludeMembers()
 ///     .Output();
 /// </code>
@@ -204,8 +204,8 @@ public class OverpassQueryBuilder
     /// <remarks>In Overpass: <c>(._; way[...];)</c></remarks>
     /// <example>
     /// <code>
-    /// .Nodes(node => node.WithTag("amenity", "pub").InBox(box))
-    /// .Union(other => other.Ways(way => way.WithTag("tourism", "hotel").InBox(box)))
+    /// .Nodes(node => node.WithTag(Amenity.Pub).InBox(box))
+    /// .Union(other => other.Ways(way => way.WithTag(Tourism.Hotel).InBox(box)))
     /// </code>
     /// </example>
     /// <param name="other">Steps to add the results of. The results of every step are added, not only the last</param>
@@ -224,7 +224,7 @@ public class OverpassQueryBuilder
     /// <example>
     /// <code>
     /// .Ways(way => way.WithTag("highway").InBox(box))
-    /// .Except(other => other.Ways(way => way.WithTag("highway", "footway").InBox(box)))
+    /// .Except(other => other.Ways(way => way.WithTag(Highway.Footway).InBox(box)))
     /// </code>
     /// </example>
     /// <param name="other">Steps that select what to take away. The results of every step are used, not only the last</param>

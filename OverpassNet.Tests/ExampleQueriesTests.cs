@@ -21,7 +21,7 @@ public class ExampleQueriesTests
         { nameof(ExampleQueries.CyclingRoutes), """[out:json]; way["highway"="cycleway"](52.47,-0.93,52.485,-0.91); ( ._; way["highway"]["bicycle"="designated"](52.47,-0.93,52.485,-0.91); ); make total_length metres=sum(length())->.total_length; .total_length out tags; out body geom qt;""" },
         { nameof(ExampleQueries.RoadsWithSpeedLimit), """[out:json]; way["highway"]["maxspeed"="20 mph"](area:3608485220); out body geom qt;""" },
         { nameof(ExampleQueries.HeightLimits), """[out:json]; way["highway"]["maxheight"](area:3608485220); out tags center qt;""" },
-        { nameof(ExampleQueries.DrivableRoads), """[out:json]; way["highway"]["highway"!~"^(footway|path|cycleway|bridleway|steps|pedestrian)$"]["access"!~"^(no|private)$"](52.47,-0.93,52.485,-0.91); ( ._; ._ >; ); out body qt;""" },
+        { nameof(ExampleQueries.DrivableRoads), """[out:json]; way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|living_street|service)$"]["access"!~"^(no|private)$"](52.47,-0.93,52.485,-0.91); ( ._; ._ >; ); out body qt;""" },
         { nameof(ExampleQueries.BusStopsOnRoutes), """[out:json]; rel["type"="route"]["route"="bus"](52.47,-0.93,52.485,-0.91); node(r)["highway"="bus_stop"](52.47,-0.93,52.485,-0.91); out body qt;""" },
         { nameof(ExampleQueries.DeadEnds), """[out:json]; way["highway"](52.47,-0.93,52.485,-0.91)->.roads; node(way_link.roads:1-1)(52.47,-0.93,52.485,-0.91); out body qt;""" },
         { nameof(ExampleQueries.UnnamedStreets), """[out:json]; way["highway"="residential"][!"name"](area:3608485220); out tags center qt;""" },

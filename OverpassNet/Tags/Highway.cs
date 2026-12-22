@@ -1,219 +1,304 @@
-﻿namespace OverpassNet.Tags;
+namespace OverpassNet.Tags;
 
 /// <summary>
-/// Flags for highway way tags
+/// Roads, paths and things found along them. Common values of the <c>highway</c> tag
 /// </summary>
-/// <see href="https://wiki.openstreetmap.org/wiki/Key:highway"/>
-[Flags]
-public enum Highway : ulong
+/// <remarks>For any other value, use <c>new Tag(Highway.Key, "value")</c>. See https://wiki.openstreetmap.org/wiki/Key:highway</remarks>
+public static class Highway
 {
     /// <summary>
-    /// A restricted access major divided highway, normally with 2 or more running lanes plus emergency hard shoulder. Equivalent to the Freeway, Autobahn, etc..
+    /// <c>highway</c>, to match any value
     /// </summary>
-    Motorway = 1,
+    public const string Key = "highway";
 
     /// <summary>
-    /// The most important roads in a country's system that aren't motorways. (Need not necessarily be a divided highway.)
+    /// Major road with restricted access, usually with a hard shoulder. <c>highway=motorway</c>
     /// </summary>
-    Trunk = 1 << 1,
+    public static Tag Motorway => new(Key, "motorway");
 
     /// <summary>
-    /// The next most important roads in a country's system. (Often link larger towns.)
+    /// The most important roads that aren't motorways. <c>highway=trunk</c>
     /// </summary>
-    Primary = 1 << 2,
+    public static Tag Trunk => new(Key, "trunk");
 
     /// <summary>
-    /// The next most important roads in a country's system. (Often link towns.)
+    /// Links large towns, such as an A road in the UK. <c>highway=primary</c>
     /// </summary>
-    Secondary = 1 << 3,
+    public static Tag Primary => new(Key, "primary");
 
     /// <summary>
-    /// The next most important roads in a country's system. (Often link smaller towns and villages)
+    /// Links towns, such as a B road in the UK. <c>highway=secondary</c>
     /// </summary>
-    Tertiary = 1 << 4,
+    public static Tag Secondary => new(Key, "secondary");
 
     /// <summary>
-    /// The least important through roads in a country's system – i.e. minor roads of a lower classification than tertiary, but which serve a purpose other than access to properties. (Often link villages and hamlets.)
-    /// The word 'unclassified' is a historical artefact of the UK road system and does not mean that the classification is unknown; you can use highway = road for that.
+    /// Links small towns and villages, or busy streets in a town. <c>highway=tertiary</c>
     /// </summary>
-    Unclassified = 1 << 5,
+    public static Tag Tertiary => new(Key, "tertiary");
 
     /// <summary>
-    /// Roads which serve as an access to housing, without function of connecting settlements. Often lined with housing.
+    /// Minor public road that isn't mainly for reaching homes. It doesn't mean the type is unknown. <c>highway=unclassified</c>
     /// </summary>
-    Residential = 1 << 6,
+    public static Tag Unclassified => new(Key, "unclassified");
 
     /// <summary>
-    /// Any type of road (not <see cref="LinkRoad"/>)
+    /// Street lined with homes. <c>highway=residential</c>
     /// </summary>
-    Road = Motorway | Trunk | Primary | Secondary | Tertiary | Unclassified | Residential | RoadUnknown,
+    public static Tag Residential => new(Key, "residential");
 
     /// <summary>
-    /// The link roads (sliproads/ramps) leading to/from a motorway from/to a motorway or lower class highway. Normally with the same motorway restrictions.
+    /// Road of unknown type, which needs checking. <c>highway=road</c>
     /// </summary>
-    MotorwayLink = 1 << 7,
+    public static Tag Road => new(Key, "road");
 
     /// <summary>
-    /// The link roads (sliproads/ramps) leading to/from a trunk road from/to a trunk road or lower class highway.
+    /// Slip road to or from a motorway. <c>highway=motorway_link</c>
     /// </summary>
-    TrunkLink = 1 << 8,
+    public static Tag MotorwayLink => new(Key, "motorway_link");
 
     /// <summary>
-    /// The link roads (sliproads/ramps) leading to/from a primary road from/to a primary road or lower class highway.
+    /// Slip road to or from a trunk road. <c>highway=trunk_link</c>
     /// </summary>
-    PrimaryLink = 1 << 9,
+    public static Tag TrunkLink => new(Key, "trunk_link");
 
     /// <summary>
-    /// The link roads (sliproads/ramps) leading to/from a secondary road from/to a secondary road or lower class highway.
+    /// Slip road to or from a primary road. <c>highway=primary_link</c>
     /// </summary>
-    SecondaryLink = 1 << 10,
+    public static Tag PrimaryLink => new(Key, "primary_link");
 
     /// <summary>
-    /// The link roads (sliproads/ramps) leading to/from a tertiary road from/to a tertiary road or lower class highway.
+    /// Slip road to or from a secondary road. <c>highway=secondary_link</c>
     /// </summary>
-    TertiaryLink = 1 << 11,
+    public static Tag SecondaryLink => new(Key, "secondary_link");
 
     /// <summary>
-    /// Any type of link road (sliproads/ramps)
+    /// Slip road to or from a tertiary road. <c>highway=tertiary_link</c>
     /// </summary>
-    LinkRoad = MotorwayLink | TrunkLink | PrimaryLink | SecondaryLink | TertiaryLink,
+    public static Tag TertiaryLink => new(Key, "tertiary_link");
 
     /// <summary>
-    /// For living streets, which are residential streets where pedestrians have legal priority over cars, speeds are kept very low.
+    /// Street where people walking have priority over cars. <c>highway=living_street</c>
     /// </summary>
-    LivingStreet = 1 << 12,
+    public static Tag LivingStreet => new(Key, "living_street");
 
     /// <summary>
-    /// For access roads to, or within an industrial estate, camp site, business park, car park, alleys, etc. Can be used in conjunction with service=* to indicate the type of usage and with access=* to indicate who can use it and in what circumstances.
+    /// Access road, such as a driveway, car park aisle or alley. <c>highway=service</c>
     /// </summary>
-    Service = 1 << 13,
+    public static Tag Service => new(Key, "service");
 
     /// <summary>
-    /// For roads used mainly/exclusively for pedestrians in shopping and some residential areas which may allow access by motorised vehicles only for very limited periods of the day. To create a 'square' or 'plaza' create a closed way and tag as pedestrian and also with area=yes.
+    /// Street or square mainly for walking, such as a shopping street. <c>highway=pedestrian</c>
     /// </summary>
-    Pedestrian = 1 << 14,
+    public static Tag Pedestrian => new(Key, "pedestrian");
 
     /// <summary>
-    /// Roads for mostly agricultural or forestry uses. To describe the quality of a track, see tracktype=*. Note: Although tracks are often rough with unpaved surfaces, this tag is not describing the quality of a road but its use. Consequently, if you want to tag a general use road, use one of the general highway values instead of track.
+    /// For farm or forestry vehicles. <c>highway=track</c>
     /// </summary>
-    Track = 1 << 15,
+    public static Tag Track => new(Key, "track");
 
     /// <summary>
-    /// A busway where the vehicle guided by the way (though not a railway) and is not suitable for other traffic. Please note: this is not a normal bus lane, use access=no, psv=yes instead!
+    /// Road only for buses. <c>highway=busway</c>
     /// </summary>
-    BusGuideway = 1 << 16,
+    public static Tag Busway => new(Key, "busway");
 
     /// <summary>
-    /// For runaway truck ramps, runaway truck lanes, emergency escape ramps, or truck arrester beds. It enables vehicles with braking failure to safely stop.
+    /// Track that steers buses, which other traffic can't use. <c>highway=bus_guideway</c>
     /// </summary>
-    Escape = 1 << 17,
+    public static Tag BusGuideway => new(Key, "bus_guideway");
 
     /// <summary>
-    /// A course or track for (motor) racing
+    /// Lane for stopping vehicles with failed brakes. <c>highway=escape</c>
     /// </summary>
-    Raceway = 1 << 18,
+    public static Tag Escape => new(Key, "escape");
 
     /// <summary>
-    /// highway=road - not intended for use
+    /// For motor racing. <c>highway=raceway</c>
     /// </summary>
-    RoadUnknown = 1 << 19,
+    public static Tag Raceway => new(Key, "raceway");
 
     /// <summary>
-    /// A dedicated roadway for bus rapid transit systems
+    /// Mainly for walking, including pavements mapped separately. <c>highway=footway</c>
     /// </summary>
-    Busway = 1 << 20,
+    public static Tag Footway => new(Key, "footway");
 
     /// <summary>
-    /// Special roads that are not intended for general use, but are used for specific purposes. This includes roads that are not classified as a normal road type, such as a busway or a raceway.
+    /// For any use except cars, or of no specific type. <c>highway=path</c>
     /// </summary>
-    SpecialRoads = LivingStreet | Service | Pedestrian | Track | BusGuideway | Escape | Raceway | Road | Busway,
+    public static Tag Path => new(Key, "path");
 
     /// <summary>
-    /// For designated footpaths; i.e., mainly/exclusively for pedestrians. This includes walking tracks and gravel paths. If bicycles are allowed as well, you can indicate this by adding a bicycle=yes tag. Should not be used for paths where the primary or intended usage is unknown. Use highway=pedestrian for pedestrianised roads in shopping or residential areas and highway=track if it is usable by agricultural or similar vehicles. For ramps (sloped paths without steps), combine this tag with incline=*.
+    /// Mainly for cycling. <c>highway=cycleway</c>
     /// </summary>
-    Footway = 1 << 21,
+    public static Tag Cycleway => new(Key, "cycleway");
 
     /// <summary>
-    /// For horse riders. Pedestrians are usually also permitted, cyclists may be permitted depending on local rules/laws. Motor vehicles are forbidden.
+    /// Mainly for horse riding. <c>highway=bridleway</c>
     /// </summary>
-    Bridleway = 1 << 22,
+    public static Tag Bridleway => new(Key, "bridleway");
 
     /// <summary>
-    /// For flights of steps (stairs) on footways. Use with step_count=* to indicate the number of steps
+    /// Outdoor steps. <c>highway=steps</c>
     /// </summary>
-    Steps = 1 << 23,
+    public static Tag Steps => new(Key, "steps");
 
     /// <summary>
-    /// For a hallway inside of a building.
+    /// Hallway inside a building. <c>highway=corridor</c>
     /// </summary>
-    Corridor = 1 << 24,
+    public static Tag Corridor => new(Key, "corridor");
 
     /// <summary>
-    /// A non-specific path. Use highway=footway for paths mainly for walkers, highway=cycleway for one also usable by cyclists, highway=bridleway for ones available to horse riders as well as walkers and highway=track for ones which is passable by agriculture or similar vehicles.
+    /// Climbing route with fixed cables. <c>highway=via_ferrata</c>
     /// </summary>
-    Path = 1 << 25,
+    public static Tag ViaFerrata => new(Key, "via_ferrata");
 
     /// <summary>
-    /// A via ferrata is a route equipped with fixed cables, stemples, ladders, and bridges in order to increase ease and security for climbers. These via ferrata require equipment : climbing harness, shock absorber and two short lengths of rope, but do not require a long rope as for climbing.
+    /// Being built. The final type is in the construction tag. <c>highway=construction</c>
     /// </summary>
-    ViaFerrata = 1 << 26,
+    public static Tag Construction => new(Key, "construction");
 
     /// <summary>
-    /// Any type of path (not including <see cref="Pedestrian"/>)
+    /// Planned. The final type is in the proposed tag. <c>highway=proposed</c>
     /// </summary>
-    Paths = Footway | Bridleway | Steps | Corridor | Path | ViaFerrata,
+    public static Tag Proposed => new(Key, "proposed");
 
     /// <summary>
-    /// For designated cycleways. Add foot=*, though it may be avoided if default-access-restrictions do apply.
+    /// Where people can cross the road. <c>highway=crossing</c>
     /// </summary>
-    Cicleway = 1 << 27,
+    public static Tag Crossing => new(Key, "crossing");
 
     /// <summary>
-    /// For planned roads, use with proposed=* and a value of the proposed highway value.
+    /// <c>highway=bus_stop</c>
     /// </summary>
-    Proposed = 1 << 28,
+    public static Tag BusStop => new(Key, "bus_stop");
 
     /// <summary>
-    /// For roads under construction. Use construction=* to hold the value for the completed road.
+    /// Where passengers wait for a bus. <c>highway=platform</c>
     /// </summary>
-    Construction = 1 << 29,
+    public static Tag Platform => new(Key, "platform");
 
     /// <summary>
-    /// An elevator or lift, used to travel vertically, providing passenger and freight access between pathways at different floor levels.	
+    /// Traffic lights. <c>highway=traffic_signals</c>
     /// </summary>
-    Elevator = 1 << 30,
+    public static Tag TrafficSignals => new(Key, "traffic_signals");
 
     /// <summary>
-    /// An area beside a highway where you can safely stop your car in case of breakdown or emergency.
+    /// Stop sign. <c>highway=stop</c>
     /// </summary>
-    EmergencyBay = 1UL << 31,
+    public static Tag Stop => new(Key, "stop");
 
     /// <summary>
-    /// A vertical or inclined set of steps or rungs intended for climbing or descending of a person with the help of hands.
+    /// Give way sign. <c>highway=give_way</c>
     /// </summary>
-    Ladder = 1UL << 32,
+    public static Tag GiveWay => new(Key, "give_way");
 
     /// <summary>
-    /// A platform at a bus stop or station.
+    /// Roundabout that large vehicles can drive over. <c>highway=mini_roundabout</c>
     /// </summary>
-    Platform = 1UL << 33,
+    public static Tag MiniRoundabout => new(Key, "mini_roundabout");
 
     /// <summary>
-    /// Place where drivers can leave the road to rest, but not refuel.
+    /// Where a motorway exit starts, often with a junction number. <c>highway=motorway_junction</c>
     /// </summary>
-    RestArea = 1UL << 34,
+    public static Tag MotorwayJunction => new(Key, "motorway_junction");
 
     /// <summary>
-    /// A service station to get food and eat something, often found at motorways
+    /// Widened area for turning round, usually at the end of a road. <c>highway=turning_circle</c>
     /// </summary>
-    Services = 1UL << 35,
-
+    public static Tag TurningCircle => new(Key, "turning_circle");
 
     /// <summary>
-    /// All commonly used values according to Taginfo. Node or way.
+    /// Turning area with an island in the middle. <c>highway=turning_loop</c>
     /// </summary>
-    /// <see href="https://taginfo.openstreetmap.org/keys/highway#values"/>
-    UserDefined = 1UL << 36,
+    public static Tag TurningLoop => new(Key, "turning_loop");
 
-    Any = ~ 0UL
+    /// <summary>
+    /// Widened part of a narrow road, for passing. <c>highway=passing_place</c>
+    /// </summary>
+    public static Tag PassingPlace => new(Key, "passing_place");
+
+    /// <summary>
+    /// <c>highway=speed_camera</c>
+    /// </summary>
+    public static Tag SpeedCamera => new(Key, "speed_camera");
+
+    /// <summary>
+    /// <c>highway=street_lamp</c>
+    /// </summary>
+    public static Tag StreetLamp => new(Key, "street_lamp");
+
+    /// <summary>
+    /// <c>highway=milestone</c>
+    /// </summary>
+    public static Tag Milestone => new(Key, "milestone");
+
+    /// <summary>
+    /// Lift for people. <c>highway=elevator</c>
+    /// </summary>
+    public static Tag Elevator => new(Key, "elevator");
+
+    /// <summary>
+    /// <c>highway=ladder</c>
+    /// </summary>
+    public static Tag Ladder => new(Key, "ladder");
+
+    /// <summary>
+    /// Place to stop by the road if you break down. <c>highway=emergency_bay</c>
+    /// </summary>
+    public static Tag EmergencyBay => new(Key, "emergency_bay");
+
+    /// <summary>
+    /// Sign with a number to give the emergency services. <c>highway=emergency_access_point</c>
+    /// </summary>
+    public static Tag EmergencyAccessPoint => new(Key, "emergency_access_point");
+
+    /// <summary>
+    /// Place to stop and rest, without fuel. <c>highway=rest_area</c>
+    /// </summary>
+    public static Tag RestArea => new(Key, "rest_area");
+
+    /// <summary>
+    /// Service station with fuel and food. <c>highway=services</c>
+    /// </summary>
+    public static Tag Services => new(Key, "services");
+
+    /// <summary>
+    /// Electronic toll collection above the road. <c>highway=toll_gantry</c>
+    /// </summary>
+    public static Tag TollGantry => new(Key, "toll_gantry");
+
+    /// <summary>
+    /// <c>highway=traffic_mirror</c>
+    /// </summary>
+    public static Tag TrafficMirror => new(Key, "traffic_mirror");
+
+    /// <summary>
+    /// Start of a walking or cycling route. <c>highway=trailhead</c>
+    /// </summary>
+    public static Tag Trailhead => new(Key, "trailhead");
+
+    /// <summary>
+    /// Public roads of any size, not including <see cref="LinkRoads"/>
+    /// </summary>
+    public static TagSet Roads { get; } = Motorway | Trunk | Primary | Secondary | Tertiary | Unclassified | Residential | Road;
+
+    /// <summary>
+    /// Slip roads
+    /// </summary>
+    public static TagSet LinkRoads { get; } = MotorwayLink | TrunkLink | PrimaryLink | SecondaryLink | TertiaryLink;
+
+    /// <summary>
+    /// Every type usually open to cars: <see cref="Roads"/>, <see cref="LinkRoads"/>, <see cref="LivingStreet"/> and <see cref="Service"/>.
+    /// Some are private, which is in the access tag
+    /// </summary>
+    public static TagSet ForCars { get; } = Roads | LinkRoads | LivingStreet | Service;
+
+    /// <summary>
+    /// For walking, cycling or riding, not including <see cref="Pedestrian"/> streets
+    /// </summary>
+    public static TagSet Paths { get; } = Footway | Path | Cycleway | Bridleway | Steps | Corridor | ViaFerrata;
+
+    /// <summary>
+    /// For particular uses, rather than general traffic
+    /// </summary>
+    public static TagSet SpecialRoads { get; } = LivingStreet | Service | Pedestrian | Track | Busway | BusGuideway | Escape | Raceway;
 }
