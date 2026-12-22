@@ -118,6 +118,17 @@ public class OverpassClientTests
     }
 
     [Fact]
+    public async Task Get_XmlResult_ThrowsWithoutRetry()
+    {
+        var server = new FakeServer(_ => Respond(HttpStatusCode.OK, """<?xml version="1.0"?><osm version="0.6"></osm>"""));
+
+        var exception = await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server).Get("node(1);out;"));
+
+        Assert.Contains("[out:json]", exception.Message);
+        Assert.Single(server.UserAgents);
+    }
+
+    [Fact]
     public async Task Get_FirstServerBusy_UsesNextServer()
     {
         var server = new FakeServer(request => request == 1 ? Respond(HttpStatusCode.BadGateway, "busy") : Respond(HttpStatusCode.OK, OneNode));

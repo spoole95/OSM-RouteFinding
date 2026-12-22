@@ -108,10 +108,14 @@ public class OverpassClient
             throw new OverpassException($"Error {statusCode}: {GetErrorText(body)}", statusCode, isBusy);
         }
 
-        //If the database is unavailable, Overpass responds with an OK status and an html error page
         if (!body.AsSpan().TrimStart().StartsWith("{"))
         {
-            throw new OverpassException($"The server did not return json: {GetErrorText(body)}", statusCode, isTransient: true);
+            //If the database is unavailable, Overpass responds with an OK status and an html error page.
+            //Anything else is most likely the result in another format, which retrying won't change
+            var isErrorPage = body.Contains("<html", StringComparison.OrdinalIgnoreCase);
+            throw new OverpassException(isErrorPage
+                ? $"The server returned an error page: {GetErrorText(body)}"
+                : $"The server did not return json, the query needs to start with [out:json]: {GetErrorText(body)}", statusCode, isErrorPage);
         }
 
         var elements = OsmSerializer.Deserialize(body) ?? new ElementCollection();
