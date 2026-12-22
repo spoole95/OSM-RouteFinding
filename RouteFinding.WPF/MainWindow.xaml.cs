@@ -1,7 +1,5 @@
 ﻿using OverpassNet;
 using OverpassNet.Entities;
-using OverpassNet.Extensions;
-using OverpassNet.Query;
 using OverpassNet.Routing;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -18,7 +16,7 @@ namespace RouteFinding.WPF;
 public partial class MainWindow : Window
 {
     private static DispatcherTimer timer = new DispatcherTimer();
-    private ElementCollection elements;
+    private RoadNetwork? network;
     private bool FirstTick = true;
 
 
@@ -29,29 +27,13 @@ public partial class MainWindow : Window
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        //elements = await new OverpassQueryBuilder()
-        //    .BeginUnion()
-        //    .Way(52.463465, -0.962827, 52.499166, -0.887756) //Market Harborough area   
-        //    .WithTag("highway")
-        //    .RecurseDown()
-        //    .EndUnion()
-        //    .Output()
-        //    .GetAsync();
         //Use the local server when it is running (see OverpassServer), otherwise the public one
         var client = new OverpassClient(new HttpClient(), new OverpassClientOptions
         {
             Endpoints = [new Uri("http://127.0.0.1:12345/api/interpreter"), OverpassClientOptions.PublicServer]
         });
-        elements = await new OverpassQueryBuilder()
-                .Relation(8485220)
-                .ToArea(".lei")
-                .BeginUnion()
-                .WayByTag("area.lei")
-                .WithTag("highway")
-                .RecurseDown()
-                .EndUnion()
-                .Output()
-                .GetAsync(client);
+        //All of Leicestershire. For a quicker start, use a box such as Market Harborough: new BoundingBox(52.463465, -0.962827, 52.499166, -0.887756)
+        network = await RoadNetwork.LoadAsync(client, way => way.WithTag("highway").InAreaOfRelation(8485220));
 
         timer.Tick += new EventHandler(timer_Tick);
         timer.Interval = TimeSpan.FromSeconds(1);
@@ -61,21 +43,17 @@ public partial class MainWindow : Window
 
     private async void timer_Tick(object? sender, EventArgs e)
     {
-        if (elements == null) return;
+        if (network?.Map.Bounds is not { } bounds) return;
 
-        //Query 1 12079 (map ~ 0.5s) - vs Query 2 - 527137 (map ~ haha)
-        //var nodes = elements.Elements.Where(x => x.Type == ElementType.Node).Select(x => (Node)x);
-        //var nodes = elements.Nodes;
-
-
-        var minLon = elements.MinLon;
-        var maxLon = elements.MaxLon;
-        var maxLat = elements.MaxLat;
-        var minLat = elements.MinLat;
+        var elements = network.Map;
+        var minLon = bounds.West;
+        var maxLon = bounds.East;
+        var maxLat = bounds.North;
+        var minLat = bounds.South;
 
         if (FirstTick)
         {
-            DrawMap(minLat, maxLat, minLon, maxLon);
+            DrawMap(elements, minLat, maxLat, minLon, maxLon);
             FirstTick = false;
         }
         else
@@ -89,7 +67,7 @@ public partial class MainWindow : Window
 
             //if (true) return; //TODO - remove this to run route finding
             //This can take minutes, on the UI thread it would freeze the window before the map is painted
-            var route = await Task.Run(() => RouteFinder.AStar(start, end, elements));
+            var route = await Task.Run(() => RouteFinder.AStar(start, end, network));
 
             if (route != null)
             {
@@ -129,7 +107,8 @@ public partial class MainWindow : Window
     }
 
 
-    private void DrawMap(double minLat,
+    private void DrawMap(ElementCollection elements,
+        double minLat,
         double maxLat,
         double minLon,
         double maxLon)

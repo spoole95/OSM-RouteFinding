@@ -9,6 +9,8 @@
 		<Authors>spoole95</Authors>
 		<Description>Client, query builder and entities for the Overpass API, using OpenStreetMap data from public servers or your own.</Description>
 		<PackageTags>openstreetmap;osm;overpass</PackageTags>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<NoWarn>$(NoWarn);CS1591</NoWarn>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<RepositoryUrl>https://github.com/spoole95/OSM-RouteFinding</RepositoryUrl>

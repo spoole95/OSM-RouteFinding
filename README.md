@@ -11,6 +11,8 @@ Query OpenStreetMap data and find routes over it in .NET, designed to work on la
 
 This is an unofficial project, not affiliated with or endorsed by Overpass API or OpenStreetMap.
 
+See the **[guide to writing queries](docs/queries.md)**.
+
 ## Tests
 
 `dotnet test --filter "Category!=Integration"` runs the tests that don't need a server.

@@ -1,11 +1,19 @@
-﻿using System.Collections.Concurrent;
-using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 
 namespace OverpassNet.Entities;
 
+/// <summary>
+/// The results of a query. Lookups such as <see cref="Nodes"/> and <see cref="Bounds"/> are worked out the first time they
+/// are used, then kept, so later changes to <see cref="Elements"/> are not included.
+/// </summary>
 public class ElementCollection
 {
+    private Dictionary<ulong, Node>? _nodes;
+    private Dictionary<ulong, Way>? _ways;
+    private Dictionary<ulong, Relation>? _relations;
+    private Dictionary<ulong, Area>? _areas;
+    private BoundingBox? _bounds;
+
     public object? Version { get; set; }
 
     public string? Generator { get; set; }
@@ -24,179 +32,79 @@ public class ElementCollection
     /// </summary>
     public string? Remark { get; set; }
 
+    /// <summary>
+    /// Everything returned, in the order the server sent it
+    /// </summary>
     public IReadOnlyCollection<Element>? Elements { get; set; }
 
+    /// <summary>
+    /// Nodes by id
+    /// </summary>
     [JsonIgnore]
-    public IDictionary<ulong, Node> Nodes
+    public IReadOnlyDictionary<ulong, Node> Nodes => _nodes ??= ById<Node>();
+
+    /// <summary>
+    /// Ways by id
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyDictionary<ulong, Way> Ways => _ways ??= ById<Way>();
+
+    /// <summary>
+    /// Relations by id
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyDictionary<ulong, Relation> Relations => _relations ??= ById<Relation>();
+
+    /// <summary>
+    /// Areas by id, see <see cref="Query.OverpassQueryBuilder.Areas"/>
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyDictionary<ulong, Area> Areas => _areas ??= ById<Area>();
+
+    /// <summary>
+    /// The box around every node, or null when there are none. Ways and relations are not included, unless their nodes are too
+    /// </summary>
+    [JsonIgnore]
+    public BoundingBox? Bounds => _bounds ??= FindBounds();
+
+    /// <summary>
+    /// Results of each <see cref="Query.OverpassQueryBuilder.OutputCount"/> in the query, in order
+    /// </summary>
+    [JsonIgnore]
+    public IEnumerable<ElementCount> Counts => Elements?.OfType<ElementCount>() ?? [];
+
+    /// <summary>
+    /// Elements created by the query, in order
+    /// </summary>
+    [JsonIgnore]
+    public IEnumerable<DerivedElement> Derived => Elements?.OfType<DerivedElement>() ?? [];
+
+    private BoundingBox? FindBounds()
     {
-        get
+        if (Nodes.Count == 0)
         {
-            if (_nodes == null)
-            {
-                CalculateIndexes();
-            }
-            return _nodes;
+            return null;
         }
+
+        var (south, west, north, east) = (double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
+        foreach (var node in Nodes.Values)
+        {
+            south = Math.Min(south, node.Lat);
+            west = Math.Min(west, node.Lon);
+            north = Math.Max(north, node.Lat);
+            east = Math.Max(east, node.Lon);
+        }
+        return new BoundingBox(south, west, north, east);
     }
 
-    [JsonIgnore]
-    public double MinLat
+    private Dictionary<ulong, T> ById<T>() where T : Element
     {
-        get
+        var result = new Dictionary<ulong, T>();
+        foreach (var element in Elements?.OfType<T>() ?? [])
         {
-            if (_nodes == null)
-            {
-                CalculateIndexes();
-            }
-            return _minLat!.Value;
+            //The same element can be returned more than once, when a query has several outputs
+            result.TryAdd((ulong)element.Id, element);
         }
-        private set => _minLat = value;
-    }
-    [JsonIgnore]
-    public double MinLon
-    {
-        get
-        {
-            if (_minLon == null)
-            {
-                CalculateIndexes();
-            }
-            return _minLon!.Value;
-        }
-        private set => _minLon = value;
-    }
-    [JsonIgnore]
-    public double MaxLat
-    {
-        get
-        {
-            if (_maxLat == null)
-            {
-                CalculateIndexes();
-            }
-            return _maxLat!.Value;
-        }
-        private set => _maxLat = value;
-    }
-
-    [JsonIgnore]
-    public double MaxLon
-    {
-        get
-        {
-            if (_maxLon == null)
-            {
-                CalculateIndexes();
-            }
-            return _maxLon!.Value;
-        }
-        private set => _maxLon = value;
-    }
-
-    [JsonIgnore]
-    public IDictionary<ulong, Way> Ways
-    {
-        get
-        {
-            if (_ways == null)
-            {
-                CalculateIndexes();
-            }
-            return _ways;
-        }
-    }
-
-    [JsonIgnore]
-    public IDictionary<ulong, Relation> Relations
-    {
-        get
-        {
-            if (_relations == null)
-            {
-                CalculateIndexes();
-            }
-            return _relations;
-        }
-    }
-
-    private IDictionary<ulong, Node>? _nodes = null;
-    private IDictionary<ulong, Way>? _ways = null;
-    private IDictionary<ulong, Relation>? _relations = null;
-    private double? _minLat;
-    private double? _minLon;
-    private double? _maxLat;
-    private double? _maxLon;
-    private void CalculateIndexes()
-    {
-        if (Elements == null)
-        {
-            return;
-        }
-
-        var nodes = new Dictionary<ulong, Node>();
-        var ways = new Dictionary<ulong, Way>();
-        var relations = new Dictionary<ulong, Relation>();
-        var minLat = double.MaxValue;
-        var minLon = double.MaxValue;
-        var maxLat = double.MinValue;
-        var maxLon = double.MinValue;
-        var calls = 0;
-        object minMaxLock = new();
-
-        //Parallel.ForEach(Elements,
-        //() => (minLat: double.MaxValue, minLon: double.MaxValue, maxLat: double.MinValue, maxLon: double.MinValue),
-        //(element, state, localMinMax) =>
-        //(element)=>
-        foreach (var element in Elements)
-        {
-            switch (element)
-            {
-                case Node when element is Node node:
-                    nodes.TryAdd((ulong)element.Id, node);
-                    //Determine min/max for this thread, then compute once finished (reduces bottleneck when most elements are nodes)
-                    //localMinMax.minLat = Math.Min(localMinMax.minLat, node.Lat);
-                    //localMinMax.minLon = Math.Min(localMinMax.minLon, node.Lon);
-                    //localMinMax.maxLat = Math.Max(localMinMax.maxLat, node.Lat);
-                    //localMinMax.maxLon = Math.Max(localMinMax.maxLon, node.Lon);
-
-                    lock (minMaxLock)
-                    {
-                        calls++;
-                        minLat = Math.Min(minLat, node.Lat);
-                        minLon = Math.Min(minLon, node.Lon);
-                        maxLat = Math.Max(maxLat, node.Lat);
-                        maxLon = Math.Max(maxLon, node.Lon);
-                    }
-                    break;
-                case Way when element is Way way:
-                    ways.TryAdd((ulong)element.Id, way);
-                    break;
-                case Relation when element is Relation relation:
-                    relations.TryAdd((ulong)element.Id, relation);
-                    break;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(element.Type), $"Unknown element type: {element.Type}");
-            }
-            //return localMinMax;
-            //},
-            //localMinMax =>
-            //{
-            //    lock (minMaxLock)
-            //    {
-            //        calls++;
-            //        MinLat = Math.Min(MinLat, localMinMax.minLat);
-            //        MinLon = Math.Min(MinLon, localMinMax.minLon);
-            //        MaxLat = Math.Max(MaxLat, localMinMax.maxLat);
-            //        MaxLon = Math.Max(MaxLon, localMinMax.maxLon);
-        }
-        //});
-
-        _nodes = nodes;
-        _ways = ways;
-        _relations = relations;
-        MinLat = minLat;
-        MinLon = minLon;
-        MaxLat = maxLat;
-        MaxLon = maxLon;
+        return result;
     }
 }

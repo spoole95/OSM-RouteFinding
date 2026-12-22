@@ -3,7 +3,7 @@
 /// <summary>
 /// Flags for highway way tags
 /// </summary>
-/// <see cref="https://wiki.openstreetmap.org/wiki/Key:highway"/>
+/// <see href="https://wiki.openstreetmap.org/wiki/Key:highway"/>
 [Flags]
 public enum Highway : ulong
 {
@@ -212,7 +212,7 @@ public enum Highway : ulong
     /// <summary>
     /// All commonly used values according to Taginfo. Node or way.
     /// </summary>
-    /// <see cref="https://taginfo.openstreetmap.org/keys/highway#values"/>
+    /// <see href="https://taginfo.openstreetmap.org/keys/highway#values"/>
     UserDefined = 1UL << 36,
 
     Any = ~ 0UL

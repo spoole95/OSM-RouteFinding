@@ -31,7 +31,7 @@ public class RouteFinderTests
     {
         var map = CreateMap([(1, 0, 0), (2, 0, 1), (3, 1, 0), (4, 1, 1)], [1, 2], [3, 4]);
 
-        Assert.Null(RouteFinder.AStar(map.Nodes[1], map.Nodes[4], map));
+        Assert.Null(RouteFinder.AStar(map.Nodes[1], map.Nodes[4], new RoadNetwork(map)));
     }
 
     [Fact]
@@ -54,11 +54,12 @@ public class RouteFinderTests
         var ways = Enumerable.Range(0, 100).Select(_ => new[] { (ulong)random.Next(1, nodeCount + 1), (ulong)random.Next(1, nodeCount + 1) }).ToArray();
         var map = CreateMap(nodes, ways);
         var start = map.Nodes[1];
+        var network = new RoadNetwork(map);
         var expected = ShortestDistances(map, start);
 
         foreach (var goal in map.Nodes.Values)
         {
-            var route = RouteFinder.AStar(start, goal, map);
+            var route = RouteFinder.AStar(start, goal, network);
 
             if (double.IsPositiveInfinity(expected[goal.Id]))
             {
@@ -102,7 +103,7 @@ public class RouteFinderTests
     }
 
     private static IEnumerable<long>? Route(ElementCollection map, ulong start, ulong goal) =>
-        RouteFinder.AStar(map.Nodes[start], map.Nodes[goal], map)?.Select(x => x.Id);
+        RouteFinder.AStar(map.Nodes[start], map.Nodes[goal], new RoadNetwork(map))?.Select(x => x.Id);
 
     private static ElementCollection CreateMap((long Id, double Lat, double Lon)[] nodes, params ulong[][] ways) => new()
     {

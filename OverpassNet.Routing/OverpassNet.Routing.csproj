@@ -8,6 +8,8 @@
     <Authors>spoole95</Authors>
     <Description>Route finding over OpenStreetMap data loaded with OverpassNet.</Description>
     <PackageTags>openstreetmap;osm;routing;astar</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/spoole95/OSM-RouteFinding</RepositoryUrl>

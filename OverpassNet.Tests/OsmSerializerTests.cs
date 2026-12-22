@@ -40,6 +40,12 @@ public class OsmSerializerTests
     }
 
     [Fact]
+    public void DeserializeEveryResultType()
+    {
+        Assert.True(ReserializationTest("./TestData/overpassResultTypes.json"));
+    }
+
+    [Fact]
     public void DeserializeOverpassJSONTest()
     {
         Assert.True(ReserializationTest("./TestData/overpassMixed.json"));

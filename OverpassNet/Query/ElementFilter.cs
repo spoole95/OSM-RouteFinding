@@ -1,0 +1,300 @@
+using OverpassNet.Entities;
+using System.Text;
+using static OverpassNet.Query.QueryText;
+
+namespace OverpassNet.Query;
+
+/// <summary>
+/// Chooses which elements to select, used with methods such as <see cref="OverpassQueryBuilder.Ways"/>.
+/// An element has to match every filter. To match any of several, use <see cref="OverpassQueryBuilder.Union"/>.
+/// </summary>
+/// <remarks>
+/// Always limit where to look (such as <see cref="InBox(BoundingBox)"/> or <see cref="InArea"/>) or give ids.
+/// Otherwise the server searches the whole planet and will probably time out.
+/// </remarks>
+public class ElementFilter
+{
+    private readonly StringBuilder _sets = new();
+    private readonly StringBuilder _filters = new();
+
+    internal ElementFilter()
+    {
+    }
+
+    internal string Build() => $"{_sets}{_filters}";
+
+    #region Tags
+
+    /// <summary>
+    /// Has a tag, with any value. <c>["name"]</c>
+    /// </summary>
+    public ElementFilter WithTag(string key) => Add($"[{Quote(key)}]");
+
+    /// <summary>
+    /// Has a tag with exactly one of these values. <c>["highway"="primary"]</c> or <c>["highway"~"^(primary|secondary)$"]</c>
+    /// </summary>
+    /// <example><code>way.WithTag("highway", "primary", "secondary")</code></example>
+    public ElementFilter WithTag(string key, params string[] anyOf) => TagValues(key, anyOf, "=", "~");
+
+    /// <summary>
+    /// Doesn't have a tag. <c>[!"name"]</c>
+    /// </summary>
+    public ElementFilter WithoutTag(string key) => Add($"[!{Quote(key)}]");
+
+    /// <summary>
+    /// Doesn't have a tag with any of these values. Also matches elements without the tag at all. <c>["access"!="private"]</c>
+    /// </summary>
+    public ElementFilter WithoutTag(string key, params string[] noneOf) => TagValues(key, noneOf, "!=", "!~");
+
+    /// <summary>
+    /// Has a tag with a value matching a regular expression. <c>["name"~"^North"]</c>
+    /// </summary>
+    /// <param name="key">Exact key of the tag</param>
+    /// <param name="pattern">POSIX extended regular expression, so .NET features such as \d and lookaheads don't work. Matches any part of the value unless it has ^ and $</param>
+    /// <param name="ignoreCase">Ignore upper and lower case</param>
+    public ElementFilter WithTagMatching(string key, string pattern, bool ignoreCase = false) =>
+        Add($"[{Quote(key)}~{Quote(pattern)}{IgnoreCase(ignoreCase)}]");
+
+    /// <summary>
+    /// Doesn't have a tag with a value matching a regular expression. Also matches elements without the tag at all. <c>["name"!~"^North"]</c>
+    /// </summary>
+    /// <inheritdoc cref="WithTagMatching"/>
+    public ElementFilter WithoutTagMatching(string key, string pattern, bool ignoreCase = false) =>
+        Add($"[{Quote(key)}!~{Quote(pattern)}{IgnoreCase(ignoreCase)}]");
+
+    /// <summary>
+    /// Has any tag where both the key and value match regular expressions, such as a name in any language. <c>[~"^name"~"Leicester"]</c>
+    /// </summary>
+    public ElementFilter WithAnyTagMatching(string keyPattern, string valuePattern, bool ignoreCase = false) =>
+        Add($"[~{Quote(keyPattern)}~{Quote(valuePattern)}{IgnoreCase(ignoreCase)}]");
+
+    #endregion
+
+    #region Location
+
+    /// <summary>
+    /// At least partly inside a box. <c>(south,west,north,east)</c>
+    /// </summary>
+    public ElementFilter InBox(BoundingBox box) => Add($"({Format(box)})");
+
+    /// <inheritdoc cref="InBox(BoundingBox)"/>
+    public ElementFilter InBox(double south, double west, double north, double east) => InBox(new BoundingBox(south, west, north, east));
+
+    /// <summary>
+    /// Within a distance of a point. <c>(around:200,52.47,-0.92)</c>
+    /// </summary>
+    public ElementFilter Around(double metres, double lat, double lon) => AroundLine(metres, new Coordinate(lat, lon));
+
+    /// <summary>
+    /// Within a distance of a line through these points, such as a route, or of the point if there is only one. <c>(around:200,52.47,-0.92,52.48,-0.91)</c>
+    /// </summary>
+    public ElementFilter AroundLine(double metres, params Coordinate[] line)
+    {
+        if (line.Length == 0)
+        {
+            throw new ArgumentException("At least one point is needed", nameof(line));
+        }
+        return Add($"(around:{Format(metres)},{string.Join(',', line.Select(x => $"{Format(x.Lat)},{Format(x.Lon)}"))})");
+    }
+
+    /// <summary>
+    /// Within a distance of any element in a set. <c>(around.pubs:200)</c>
+    /// </summary>
+    /// <param name="metres"></param>
+    /// <param name="set">Name of the set, or null for the previous results</param>
+    public ElementFilter AroundSet(double metres, string? set = null) => Add($"(around{SetName(set)}:{Format(metres)})");
+
+    /// <summary>
+    /// At least partly inside a polygon. It is closed automatically. <c>(poly:"52.4 -0.9 52.5 -0.9 52.5 -0.8")</c>
+    /// </summary>
+    public ElementFilter InPolygon(params Coordinate[] corners)
+    {
+        if (corners.Length < 3)
+        {
+            throw new ArgumentException("At least three corners are needed", nameof(corners));
+        }
+        return Add($"(poly:\"{string.Join(' ', corners.Select(x => $"{Format(x.Lat)} {Format(x.Lon)}"))}\")");
+    }
+
+    /// <summary>
+    /// Inside any area in a set, found with <see cref="OverpassQueryBuilder.Areas"/>. <c>(area.city)</c>
+    /// </summary>
+    /// <param name="set">Name of the set, or null for the previous results</param>
+    public ElementFilter InArea(string? set = null) => Add($"(area{SetName(set)})");
+
+    /// <summary>
+    /// Inside the area of a boundary relation, such as a county. <c>(area:3608485220)</c>
+    /// </summary>
+    /// <param name="relationId">Id of the relation, as shown on openstreetmap.org</param>
+    public ElementFilter InAreaOfRelation(long relationId)
+    {
+        //Overpass gives areas made from relations their own range of ids
+        const long relationAreas = 3_600_000_000;
+        return Add($"(area:{relationAreas + relationId})");
+    }
+
+    /// <summary>
+    /// The way or relation that forms the outline of each area in a set. Only for ways and relations. <c>(pivot.city)</c>
+    /// </summary>
+    /// <param name="set">Name of the set, or null for the previous results</param>
+    public ElementFilter OutlineOfArea(string? set = null) => Add($"(pivot{SetName(set)})");
+
+    #endregion
+
+    #region Ids and sets
+
+    /// <summary>
+    /// Has one of these ids. Ids are only unique for each type of element. <c>(id:1,2)</c>
+    /// </summary>
+    public ElementFilter WithId(params long[] ids)
+    {
+        if (ids.Length == 0)
+        {
+            throw new ArgumentException("At least one id is needed", nameof(ids));
+        }
+        return Add($"(id:{string.Join(',', ids)})");
+    }
+
+    /// <summary>
+    /// Is in a set stored earlier. Use it more than once for elements that are in all of the sets. <c>way.a.b</c>
+    /// </summary>
+    public ElementFilter InSet(string set)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        _sets.Append(SetName(set));
+        return this;
+    }
+
+    #endregion
+
+    #region Links between elements
+
+    /// <summary>
+    /// Is part of a way in a set. Only for nodes. <c>node(w.roads)</c>
+    /// </summary>
+    /// <param name="set">Name of the set, or null for the previous results</param>
+    public ElementFilter PartOfWays(string? set = null) => Add($"(w{SetName(set)})");
+
+    /// <summary>
+    /// Is a member of a relation in a set. <c>way(r.route:"forward")</c>
+    /// </summary>
+    /// <param name="set">Name of the set, or null for the previous results</param>
+    /// <param name="role">Only members with this role, or null for any</param>
+    public ElementFilter PartOfRelations(string? set = null, string? role = null) => Add($"(r{SetName(set)}{Role(role)})");
+
+    /// <summary>
+    /// Contains a node in a set. Only for ways and relations. <c>way(bn.stops)</c>
+    /// </summary>
+    /// <param name="set">Name of the set, or null for the previous results</param>
+    /// <param name="role">For relations, only when the node has this role, or null for any</param>
+    public ElementFilter ContainingNodes(string? set = null, string? role = null) => Add($"(bn{SetName(set)}{Role(role)})");
+
+    /// <summary>
+    /// Contains a way in a set. Only for relations. <c>rel(bw.roads)</c>
+    /// </summary>
+    /// <inheritdoc cref="ContainingNodes"/>
+    public ElementFilter ContainingWays(string? set = null, string? role = null) => Add($"(bw{SetName(set)}{Role(role)})");
+
+    /// <summary>
+    /// Contains a relation in a set. Only for relations. <c>rel(br.routes)</c>
+    /// </summary>
+    /// <inheritdoc cref="ContainingNodes"/>
+    public ElementFilter ContainingRelations(string? set = null, string? role = null) => Add($"(br{SetName(set)}{Role(role)})");
+
+    /// <summary>
+    /// Is part of a number of the ways in a set. Only for nodes. <c>node(way_cnt.roads:2-)</c>
+    /// </summary>
+    /// <param name="minimum"></param>
+    /// <param name="maximum">Null for no maximum</param>
+    /// <param name="set">Name of the set, or null for the previous results</param>
+    public ElementFilter PartOfWayCount(int minimum, int? maximum = null, string? set = null) =>
+        Add($"(way_cnt{SetName(set)}:{Range(minimum, maximum)})");
+
+    /// <summary>
+    /// Is joined to other nodes by a number of sections of the ways in a set. Only for nodes.
+    /// Three or more is a junction, and one is a dead end. <c>node(way_link.roads:3-)</c>
+    /// </summary>
+    /// <inheritdoc cref="PartOfWayCount"/>
+    public ElementFilter WithWayLinks(int minimum, int? maximum = null, string? set = null) =>
+        Add($"(way_link{SetName(set)}:{Range(minimum, maximum)})");
+
+    #endregion
+
+    #region Changes. These need a server that stores metadata
+
+    /// <summary>
+    /// Last changed after a date. Needs a server that stores metadata. <c>(newer:"2026-01-01T00:00:00Z")</c>
+    /// </summary>
+    public ElementFilter ChangedSince(DateTimeOffset date) => Add($"(newer:\"{Format(date)}\")");
+
+    /// <summary>
+    /// Changed at any time between two dates. Needs a server that stores history. <c>(changed:"2026-01-01T00:00:00Z","2026-02-01T00:00:00Z")</c>
+    /// </summary>
+    public ElementFilter ChangedBetween(DateTimeOffset from, DateTimeOffset to) => Add($"(changed:\"{Format(from)}\",\"{Format(to)}\")");
+
+    /// <summary>
+    /// Last changed by one of these users. Needs a server that stores metadata. <c>(user:"name")</c>
+    /// </summary>
+    public ElementFilter LastChangedBy(params string[] userNames)
+    {
+        if (userNames.Length == 0)
+        {
+            throw new ArgumentException("At least one user is needed", nameof(userNames));
+        }
+        return Add($"(user:{string.Join(',', userNames.Select(Quote))})");
+    }
+
+    /// <summary>
+    /// Last changed by one of these users, by id. Needs a server that stores metadata. <c>(uid:1)</c>
+    /// </summary>
+    public ElementFilter LastChangedBy(params long[] userIds)
+    {
+        if (userIds.Length == 0)
+        {
+            throw new ArgumentException("At least one user is needed", nameof(userIds));
+        }
+        return Add($"(uid:{string.Join(',', userIds)})");
+    }
+
+    #endregion
+
+    /// <summary>
+    /// Matches an Overpass expression. <c>(if:length()&gt;500)</c>
+    /// </summary>
+    /// <param name="expression">
+    /// Overpass evaluator, sent as it is. See https://wiki.openstreetmap.org/wiki/Overpass_API/Overpass_QL#Evaluators
+    /// </param>
+    /// <example><code>way.Where("length() > 500")</code></example>
+    public ElementFilter Where(string expression) => Add($"(if:{expression})");
+
+    /// <summary>
+    /// Add any other Overpass filter, sent as it is including its brackets
+    /// </summary>
+    public ElementFilter Raw(string filter) => Add(filter);
+
+    private ElementFilter TagValues(string key, string[] values, string equals, string matches)
+    {
+        if (values.Length == 0)
+        {
+            throw new ArgumentException("At least one value is needed", nameof(values));
+        }
+
+        //Overpass can't compare with an empty value, and separate filters are combined with AND,
+        //so both an empty value and alternatives need a regular expression
+        return values is [{ Length: > 0 } value]
+            ? Add($"[{Quote(key)}{equals}{Quote(value)}]")
+            : Add($"[{Quote(key)}{matches}{Quote($"^({string.Join('|', values.Select(EscapeRegex))})$")}]");
+    }
+
+    private static string IgnoreCase(bool ignoreCase) => ignoreCase ? ",i" : "";
+
+    private static string Role(string? role) => role == null ? "" : ":" + Quote(role);
+
+    private static string Range(int minimum, int? maximum) => $"{minimum}-{maximum}";
+
+    private ElementFilter Add(string filter)
+    {
+        _filters.Append(filter);
+        return this;
+    }
+}

@@ -30,12 +30,20 @@ public class OverpassClient
     }
 
     /// <summary>
-    /// Run an Overpass QL query
+    /// Run a query
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The query has no output</exception>
+    /// <exception cref="OverpassException">The server rejected the query, or could not complete it</exception>
+    public Task<ElementCollection> GetAsync(OverpassQueryBuilder query, CancellationToken cancellationToken = default) =>
+        GetAsync(query.Build(), cancellationToken);
+
+    /// <summary>
+    /// Run a hand-written Overpass QL query
     /// </summary>
     /// <param name="query">The query. [out:json] is added when missing, and replaces any other output format</param>
     /// <param name="cancellationToken"></param>
     /// <exception cref="OverpassException">The server rejected the query, or could not complete it</exception>
-    public async Task<ElementCollection> Get(string query, CancellationToken cancellationToken = default)
+    public async Task<ElementCollection> GetAsync(string query, CancellationToken cancellationToken = default)
     {
         query = QueryText.WithJsonOutput(query);
         var retryDelay = _options.RetryDelay;

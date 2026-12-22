@@ -7,7 +7,7 @@ public static class RouteFinder
     /// Find the shortest route between two nodes
     /// </summary>
     /// <returns>Every node along the route including the start and goal, or null when they are not connected</returns>
-    public static List<Node>? AStar(Node start, Node goal, ElementCollection map)
+    public static List<Node>? AStar(Node start, Node goal, RoadNetwork network)
     {
         //Nodes to explore, lowest F score first. F is the distance from the start (G) plus the estimate to the goal (H)
         var openQueue = new PriorityQueue<Node, double>();
@@ -37,7 +37,7 @@ public static class RouteFinder
 
             var currentGScore = gScore[current.Id];
 
-            foreach (var neighbour in map.Neighbours(current))
+            foreach (var neighbour in network.Neighbours(current))
             {
                 if (closedList.Contains(neighbour.Id))
                 {

@@ -1,8 +1,8 @@
-﻿namespace OverpassNet.Extensions
+﻿namespace RouteFinding.WPF
 {
     public static class DictionaryExtensions
     {
-        public static bool TryGetValues<TKey, TValue>(this IDictionary<TKey, TValue> dictionary, IEnumerable<TKey> keys, out IEnumerable<TValue> values)
+        public static bool TryGetValues<TKey, TValue>(this IReadOnlyDictionary<TKey, TValue> dictionary, IEnumerable<TKey> keys, out IEnumerable<TValue> values)
         {
             ArgumentNullException.ThrowIfNull(dictionary);
 

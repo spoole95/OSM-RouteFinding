@@ -13,16 +13,22 @@ var client = new OverpassClient(new HttpClient(), new OverpassClientOptions
     Endpoints = [new Uri("http://my-server/api/interpreter")]
 });
 
-var map = await new OverpassQueryBuilder()
-    .Union(query => query
-        .Way(52.463465, -0.962827, 52.499166, -0.887756)
-        .WithTag("highway")
-        .RecurseDown())
-    .Output()
-    .GetAsync(client);
+var result = await client.GetAsync(new OverpassQueryBuilder()
+    .Ways(way => way.WithTag("highway", "primary", "secondary").InBox(52.46, -0.96, 52.50, -0.88))
+    .IncludeMembers() //the nodes, for their positions
+    .Output());
+
+foreach (var road in result.Ways.Values)
+{
+    Console.WriteLine($"{road} starts at {result.Nodes[road.Nodes[0]].Lat}");
+}
 ```
 
-Hand-written queries work too: `await client.Get("node(25626681);out;")`.
+**[Guide to writing queries](https://github.com/spoole95/OSM-RouteFinding/blob/master/docs/queries.md)**: every method with examples, and the Overpass QL it creates.
+
+Hand-written queries work too: `await client.GetAsync("node(25626681);out;")`.
+
+This package only wraps Overpass. To find routes, add `OverpassNet.Routing`.
 
 Busy servers are retried with increasing delays. Pass an `ILogger<OverpassClient>` to see when that happens. Nothing is
 written to disk, and no internet access is needed when you use your own server.

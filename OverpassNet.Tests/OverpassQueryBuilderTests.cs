@@ -1,101 +1,184 @@
-﻿using OverpassNet.Query;
-using System;
+using OverpassNet.Entities;
+using OverpassNet.Query;
 using System.Globalization;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace OverpassNet.Tests;
+
 public class OverpassQueryBuilderTests
 {
+    private static readonly BoundingBox Box = new(1.5, -2.5, 3.5, 4.5);
+
     [Fact]
-    public void HighwaysInAnArea_ShouldBuild()
+    public void HighwaysWithNodes_ShouldBuild()
+    {
+        var query = new OverpassQueryBuilder().Ways(way => way.WithTag("highway").InBox(Box)).IncludeMembers().Output();
+
+        Assert.Equal("""
+            [out:json];
+            way["highway"](1.5,-2.5,3.5,4.5);
+            (
+              ._;
+              ._ >;
+            );
+            out body qt;
+            """.ReplaceLineEndings("\n"), query.Build());
+    }
+
+    public static TheoryData<string, Action<ElementFilter>> Filters => new()
+    {
+        { """["name"]""", x => x.WithTag("name") },
+        { """["a"="b"]""", x => x.WithTag("a", "b") },
+        { """["a"~"^(b\\.1|c)$"]""", x => x.WithTag("a", "b.1", "c") },
+        { """["a"~"^()$"]""", x => x.WithTag("a", "") },
+        { """["a"="\"b\""]""", x => x.WithTag("a", "\"b\"") },
+        { """[!"a"]""", x => x.WithoutTag("a") },
+        { """["a"!="b"]""", x => x.WithoutTag("a", "b") },
+        { """["a"!~"^(b|c)$"]""", x => x.WithoutTag("a", "b", "c") },
+        { """["a"~"^b",i]""", x => x.WithTagMatching("a", "^b", ignoreCase: true) },
+        { """["a"!~"^b"]""", x => x.WithoutTagMatching("a", "^b") },
+        { """[~"a"~"b"]""", x => x.WithAnyTagMatching("a", "b") },
+        { "(1.5,-2.5,3.5,4.5)", x => x.InBox(Box) },
+        { "(around:200,1.5,2.5)", x => x.Around(200, 1.5, 2.5) },
+        { "(around:0.5,1,2,3,4)", x => x.AroundLine(0.5, new Coordinate(1, 2), new Coordinate(3, 4)) },
+        { "(around.a:5)", x => x.AroundSet(5, "a") },
+        { "(poly:\"1 2 3 4 5 6.5\")", x => x.InPolygon(new(1, 2), new(3, 4), new(5, 6.5)) },
+        { "(area)", x => x.InArea() },
+        { "(area.a)", x => x.InArea("a") },
+        { "(area:3608485220)", x => x.InAreaOfRelation(8485220) },
+        { "(pivot.a)", x => x.OutlineOfArea("a") },
+        { "(id:1,2)", x => x.WithId(1, 2) },
+        { """.a.b["c"]""", x => x.WithTag("c").InSet("a").InSet("b") },
+        { "(w.a)", x => x.PartOfWays("a") },
+        { """(r.a:"stop")""", x => x.PartOfRelations("a", "stop") },
+        { """(r:"")""", x => x.PartOfRelations(role: "") },
+        { "(bn.a)", x => x.ContainingNodes("a") },
+        { """(bw:"outer")""", x => x.ContainingWays(role: "outer") },
+        { "(br)", x => x.ContainingRelations() },
+        { "(way_cnt.a:2-4)", x => x.PartOfWayCount(2, 4, "a") },
+        { "(way_link:3-)", x => x.WithWayLinks(3) },
+        { """(newer:"2026-01-01T00:00:00Z")""", x => x.ChangedSince(new DateTimeOffset(2026, 1, 1, 1, 0, 0, TimeSpan.FromHours(1))) },
+        { """(changed:"2026-01-01T00:00:00Z","2026-02-01T00:00:00Z")""", x => x.ChangedBetween(Utc(2026, 1), Utc(2026, 2)) },
+        { """(user:"a","b")""", x => x.LastChangedBy("a", "b") },
+        { "(uid:1,2)", x => x.LastChangedBy(1, 2) },
+        { "(if:length()>500)", x => x.Where("length()>500") },
+        { "(1)", x => x.Raw("(1)") }
+    };
+
+    [Theory, MemberData(nameof(Filters))]
+    public void Filter_ShouldBuild(string expected, Action<ElementFilter> filter)
+    {
+        Assert.Equal($"[out:json];\nnode{expected};", new OverpassQueryBuilder().Nodes(filter).ToString());
+    }
+
+    public static TheoryData<string, Action<OverpassQueryBuilder>> Steps => new()
+    {
+        { "node(id:1)->.a;", x => x.Nodes(One, "a") },
+        { "way(id:1);", x => x.Ways(One) },
+        { "rel(id:1);", x => x.Relations(One) },
+        { "nwr(id:1);", x => x.AllTypes(One) },
+        { "area(id:1);", x => x.Areas(One) },
+        { "is_in(1,2)->.a;", x => x.AreasAt(1, 2, "a") },
+        { ".a map_to_area->.b;", x => x.ToAreas("a", "b") },
+        { "( .a; .a <; )->.b;", x => x.IncludeParents("a", "b") },
+        { ">;", x => x.Members() },
+        { ".a >>->.b;", x => x.Members("a", includeNestedRelations: true, into: "b") },
+        { "<<;", x => x.Parents(includeNestedRelations: true) },
+        { "( node(id:1); way(id:1); )->.a;", x => x.Union(any => any.Nodes(One).Ways(One), "a") },
+        { "( node(id:1); - way(id:1); );", x => x.Difference(from => from.Nodes(One), except => except.Ways(One)) },
+        { "( ( node(id:1); rel(id:1); ); - way(id:1); );", x => x.Difference(from => from.Nodes(One).Relations(One), except => except.Ways(One)) },
+        { ".a->._;", x => x.Set("a") },
+        { ".a->.b;", x => x.Set("a", "b") },
+        { "foreach.a->.b{ out body qt; };", x => x.ForEach(each => each.Output(), "a", "b") },
+        { "for.a->.b(id()){ out count; };", x => x.ForEachGroup("id()", each => each.OutputCount(), "a", "b") },
+        { "if(1){ out count; }else{ >; };", x => x.If("1", then => then.OutputCount(), otherwise => otherwise.Members()) },
+        { "complete(5){ >; };", x => x.RepeatUntilComplete(each => each.Members(), 5) },
+        { """make a "b c"=count(ways),::id=1;""", x => x.Make("a", ("b c", "count(ways)"), ("::id", "1")) },
+        { """convert a "b"=id();""", x => x.Convert("a", ("b", "id()")) },
+        { ".a out meta geom(1.5,-2.5,3.5,4.5) asc 5;", x => x.Output(OutputDetail.Metadata, OutputGeometry.Full, OutputOrder.Id, 5, Box, "a") },
+        { "out ids center qt;", x => x.Output(OutputDetail.Ids, OutputGeometry.Center) },
+        { ".a out count;", x => x.OutputCount("a") },
+        { "timeline(node,1);", x => x.Raw("timeline(node,1);") }
+    };
+
+    [Theory, MemberData(nameof(Steps))]
+    public void Step_ShouldBuild(string expected, Action<OverpassQueryBuilder> step)
+    {
+        var builder = new OverpassQueryBuilder();
+        step(builder);
+
+        //Line breaks and indents only make queries easier to read
+        var steps = string.Join(' ', builder.ToString().Split('\n').Skip(1).Select(x => x.Trim()));
+        Assert.Equal(expected, steps);
+    }
+
+    [Fact]
+    public void Settings_ShouldBuildBeforeSteps()
     {
         var query = new OverpassQueryBuilder()
-            .Way(52.463465, -0.962827, 52.499166, -0.887756)
-            .WithTag("highway")
-            .Output()
-            .RecurseDown()
-            .Output()
-            .BuildQuery();
+            .Nodes(One)
+            .WithTimeout(TimeSpan.FromSeconds(30))
+            .WithMaxMemory(1000)
+            .WithinBox(Box)
+            .AsOf(Utc(2020, 1));
 
-        Assert.Equal("[out:json];way[\"highway\"](52.463465, -0.962827, 52.499166, -0.887756);out body qt;>;out body qt;", query);
+        Assert.StartsWith("""[out:json][timeout:30][maxsize:1000][bbox:1.5,-2.5,3.5,4.5][date:"2020-01-01T00:00:00Z"];""", query.ToString());
     }
 
     [Fact]
-    public void CanalsInArea_ShouldBuild()
-    {
-        var query = new OverpassQueryBuilder()
-                .Relation(8485220)
-                .ToArea(".lei")
-                .Union((qb) => 
-                    qb.WayByTag("area.lei")
-                    .WithTag("waterway", "canal")
-                    .RecurseDown()
-                    ) 
-                .Output()
-                .BuildQuery();
-
-        var expected = $"[out:json];" +
-            $"relation(8485220);" +
-            $"map_to_area -> .lei;" +
-            $"(" +
-                $"way[\"waterway\"=\"canal\"](area.lei);" +
-                $">;" +
-            $");" +
-            $"out body qt;";
-
-        Assert.Equal(expected, query);
-    }
-
-    [Fact]
-    public void AreaByName_ShouldFilterOnNameTag()
-    {
-        var query = new OverpassQueryBuilder().Area("The \"Old\" Town").BuildQuery();
-
-        Assert.Equal("""[out:json];area["name"="The \"Old\" Town"];""", query);
-    }
-
-    [Fact]
-    public void WithTag_EmptyValue_ShouldCloseFilter()
-    {
-        var query = new OverpassQueryBuilder().Way(1.5, 2.5, 3.5, 4.5).WithTag("name", "").BuildQuery();
-
-        Assert.Equal("""[out:json];way["name"~"^$"](1.5, 2.5, 3.5, 4.5);""", query);
-    }
-
-    [Fact]
-    public void WithTags_MultipleValues_ShouldMatchAnyValue()
-    {
-        var query = new OverpassQueryBuilder()
-            .Way(1.5, 2.5, 3.5, 4.5)
-            .WithTags(new Dictionary<string, List<string>>
-            {
-                ["highway"] = ["primary", "secondary"],
-                ["surface"] = ["asphalt"],
-                ["ref"] = ["A.1", "B 2"]
-            })
-            .BuildQuery();
-
-        Assert.Equal("""[out:json];way["highway"~"^(primary|secondary)$"]["surface"="asphalt"]["ref"~"^(A\\.1|B 2)$"](1.5, 2.5, 3.5, 4.5);""", query);
-    }
-
-    [Fact]
-    public void Way_DecimalCommaCulture_ShouldUseDecimalPoints()
+    public void Numbers_DecimalCommaCulture_ShouldUseDecimalPoints()
     {
         var culture = CultureInfo.CurrentCulture;
         try
         {
             CultureInfo.CurrentCulture = new CultureInfo("de-DE");
 
-            var query = new OverpassQueryBuilder().Way(1.5, 2.5, 3.5, 4.5).BuildQuery();
-
-            Assert.Equal("[out:json];way(1.5, 2.5, 3.5, 4.5);", query);
+            Assert.Contains("(1.5,-2.5,3.5,4.5)", new OverpassQueryBuilder().Ways(way => way.InBox(Box)).ToString());
         }
         finally
         {
             CultureInfo.CurrentCulture = culture;
         }
     }
+
+    [Fact]
+    public void Build_WithoutOutput_ShouldThrow()
+    {
+        Assert.Throws<InvalidOperationException>(() => new OverpassQueryBuilder().Nodes(One).Build());
+    }
+
+    [Fact]
+    public void Build_OutputInsideLoop_ShouldBeAllowed()
+    {
+        Assert.NotEmpty(new OverpassQueryBuilder().Nodes(One).ForEach(each => each.Output()).Build());
+    }
+
+    public static TheoryData<Action<OverpassQueryBuilder>> Mistakes => new()
+    {
+        x => x.Nodes(One, "a b"),
+        x => x.Nodes(One, ".a"),
+        x => x.Nodes(node => node.InBox(3.5, 1, 1.5, 2)),
+        x => x.Nodes(node => node.InBox(double.NaN, 1, 2, 2)),
+        x => x.Nodes(node => node.WithId()),
+        x => x.Nodes(node => node.InPolygon(new(1, 2), new(3, 4))),
+        x => x.Union(any => { }),
+        x => x.Output(within: Box),
+        x => x.Output(limit: 0),
+        x => x.WithTimeout(TimeSpan.Zero)
+    };
+
+    [Theory, MemberData(nameof(Mistakes))]
+    public void Mistake_ShouldThrowBeforeQuerying(Action<OverpassQueryBuilder> step)
+    {
+        Assert.ThrowsAny<ArgumentException>(() => step(new OverpassQueryBuilder()));
+    }
+
+    [Fact]
+    public void SettingInsideStep_ShouldThrow()
+    {
+        Assert.Throws<InvalidOperationException>(() => new OverpassQueryBuilder().Union(any => any.WithMaxMemory(1)));
+    }
+
+    private static void One(ElementFilter filter) => filter.WithId(1);
+
+    private static DateTimeOffset Utc(int year, int month) => new(year, month, 1, 0, 0, 0, TimeSpan.Zero);
 }

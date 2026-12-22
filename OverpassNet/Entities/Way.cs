@@ -1,12 +1,15 @@
 ﻿namespace OverpassNet.Entities;
 
-public class Way : Element
+public class Way(long id) : Element(ElementType.Way, id)
 {
-    public ulong[] Nodes { get; set; }
+    /// <summary>
+    /// Ids of the nodes along the way, in order. Empty when the query did not output them
+    /// </summary>
+    public ulong[] Nodes { get; set; } = [];
 
-    public Way(long id) : base(ElementType.Way, id)
-    {
-    }
-
-    //TODO - use tags to get way type (path, road, canal, etc)
+    /// <summary>
+    /// Position of each node along the way, when output with <see cref="Query.OutputGeometry.Full"/>.
+    /// Positions outside the box the output was limited to are null.
+    /// </summary>
+    public IReadOnlyList<Coordinate?>? Geometry { get; set; }
 }

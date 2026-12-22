@@ -9,7 +9,7 @@ internal static class OsmSerializer
 {
     private static readonly JsonSerializerOptions _serializerOptions = new JsonSerializerOptions
     {
-        IgnoreNullValues = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
