@@ -1,6 +1,5 @@
 ﻿using System.Collections.Concurrent;
 using System.Collections.Immutable;
-using System.Diagnostics;
 using System.Text.Json.Serialization;
 
 namespace OverpassNet.Entities;
@@ -134,8 +133,6 @@ public class ElementCollection
             return;
         }
 
-        var sw = new Stopwatch();
-        sw.Start();
         var nodes = new Dictionary<ulong, Node>();
         var ways = new Dictionary<ulong, Way>();
         var relations = new Dictionary<ulong, Relation>();
@@ -201,8 +198,5 @@ public class ElementCollection
         MinLon = minLon;
         MaxLat = maxLat;
         MaxLon = maxLon;
-        sw.Stop();
-        Console.WriteLine(sw.Elapsed.TotalSeconds); // < 0.1s for 624506 elements (~500k nodes, 100k ways) (query 2) - no parraell
-
     }
 }

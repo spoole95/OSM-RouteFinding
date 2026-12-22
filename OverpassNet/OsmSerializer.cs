@@ -26,7 +26,7 @@ internal static class OsmSerializer
 
     public static async Task<ElementCollection?> Deserialize(Stream jsonStream)
     {
-        return await JsonSerializer.DeserializeAsync<ElementCollection>(jsonStream, _serializerOptions);
+        return await JsonSerializer.DeserializeAsync<ElementCollection>(jsonStream, _serializerOptions).ConfigureAwait(false);
     }
 
     public static string? Serialize(ElementCollection? elements)

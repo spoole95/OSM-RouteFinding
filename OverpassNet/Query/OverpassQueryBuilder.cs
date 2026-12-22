@@ -133,7 +133,7 @@ public class OverpassQueryBuilder
     {
         string query = BuildQuery();
 
-        var result = await (client ?? DefaultClient.Value).Get(query, cancellationToken);
+        var result = await (client ?? DefaultClient.Value).Get(query, cancellationToken).ConfigureAwait(false);
 
         if (result.Elements is not { Count: > 0 })
         {

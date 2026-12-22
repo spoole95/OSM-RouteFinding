@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Net.Http.Headers;
 
@@ -42,6 +43,18 @@ public class OverpassClientTests
 
         Assert.Single(result.Elements!);
         Assert.Equal(3, server.UserAgents.Count);
+    }
+
+    [Fact]
+    public async Task Get_Retries_AreLoggedToCallersLogger()
+    {
+        var server = new FakeServer(request => request < 3 ? Respond(HttpStatusCode.BadGateway, "busy") : Respond(HttpStatusCode.OK, OneNode));
+        var logger = new FakeLogger();
+        var options = new OverpassClientOptions { RetryDelay = TimeSpan.FromMilliseconds(1) };
+
+        await new OverpassClient(new HttpClient(server), options, logger).Get("query");
+
+        Assert.Equal([LogLevel.Warning, LogLevel.Warning], logger.Levels);
     }
 
     [Fact]
@@ -240,6 +253,16 @@ public class OverpassClientTests
 
     private static HttpResponseMessage Respond(HttpStatusCode status, string body) =>
         new(status) { Content = new StringContent(body) };
+
+    private class FakeLogger : ILogger<OverpassClient>
+    {
+        public List<LogLevel> Levels { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Levels.Add(logLevel);
+    }
 
     /// <summary>
     /// Responds using the number of the request, starting from 1
