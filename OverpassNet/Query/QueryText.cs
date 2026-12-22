@@ -1,3 +1,5 @@
+using OverpassNet.Entities;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -5,6 +7,58 @@ namespace OverpassNet.Query;
 
 internal static class QueryText
 {
+    /// <summary>
+    /// Format a number the same whatever the current culture, to the 7 decimal places OpenStreetMap stores (about 1cm)
+    /// </summary>
+    public static string Format(double number)
+    {
+        if (!double.IsFinite(number))
+        {
+            throw new ArgumentOutOfRangeException(nameof(number), number, "Must be a normal number");
+        }
+        return number.ToString("0.#######", CultureInfo.InvariantCulture);
+    }
+
+    public static string Format(BoundingBox box)
+    {
+        if (box.South > box.North)
+        {
+            throw new ArgumentException($"South ({box.South}) is above north ({box.North}), check latitude and longitude are the right way round", nameof(box));
+        }
+        return $"{Format(box.South)},{Format(box.West)},{Format(box.North)},{Format(box.East)}";
+    }
+
+    public static string Format(DateTimeOffset date) =>
+        date.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    public static string Quote(string text) => $"\"{Escape(text)}\"";
+
+    /// <summary>
+    /// Check a set name, and add the dot used before it. Null is the default set, which is not named
+    /// </summary>
+    public static string SetName(string? name)
+    {
+        if (name == null)
+        {
+            return "";
+        }
+        return "." + Name(name);
+    }
+
+    /// <summary>
+    /// Check a name that can't be quoted, so it can't add anything else to the query
+    /// </summary>
+    public static string Name(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (!ValidName.IsMatch(name))
+        {
+            throw new ArgumentException($"\"{name}\" is not a valid name. Use letters, numbers and underscores, starting with a letter", nameof(name));
+        }
+        return name;
+    }
+
+    private static readonly Regex ValidName = new(@"\A[A-Za-z_][A-Za-z0-9_]*\z");
     private static readonly Regex LeadingComments = new(@"\A(?>\s+|//[^\n]*|/\*.*?\*/)*", RegexOptions.Singleline);
     private static readonly Regex Settings = new(@"\G(?>\s*\[[^\]]*\])+");
     private static readonly Regex OutputSetting = new(@"\[\s*out\s*:[^\]]*\]");

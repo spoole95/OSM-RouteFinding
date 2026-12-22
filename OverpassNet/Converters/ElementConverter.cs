@@ -1,76 +1,68 @@
 ﻿using OverpassNet.Entities;
-using OverpassNet.Extensions;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace OverpassNet.Converters;
 
+/// <summary>
+/// Reads and writes each element as the class for its type
+/// </summary>
 internal class ElementConverter : JsonConverter<Element>
 {
     public override Element? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        return ReadElement(JsonDocument.ParseValue(ref reader), options) ?? null;// new Element(ElementType.Node, -1);
+        var type = ReadType(reader);
+
+        switch (type)
+        {
+            case "node":
+                return JsonSerializer.Deserialize<Node>(ref reader, options);
+            case "way":
+                return JsonSerializer.Deserialize<Way>(ref reader, options);
+            case "relation":
+                return JsonSerializer.Deserialize<Relation>(ref reader, options);
+            case "area":
+                return JsonSerializer.Deserialize<Area>(ref reader, options);
+            case "count":
+                return JsonSerializer.Deserialize<ElementCount>(ref reader, options);
+            default:
+                //Queries can create elements with any type name
+                var derived = JsonSerializer.Deserialize<DerivedElement>(ref reader, options);
+                derived!.DerivedType = type;
+                return derived;
+        }
     }
 
     public override void Write(Utf8JsonWriter writer, Element value, JsonSerializerOptions options)
     {
-        var writeOptions = new JsonSerializerOptions(options);
-
-        var recursiveConverter = writeOptions.Converters.FirstOrDefault(x => x is ElementConverter);
-        if (recursiveConverter != null)
-            writeOptions.Converters.Remove(recursiveConverter);
-
-        switch (value)
+        if (value is DerivedElement derived)
         {
-            case Node node:
-                JsonSerializer.Serialize(writer, node, writeOptions);
-                break;
-            case Way way:
-                JsonSerializer.Serialize(writer, way, writeOptions);
-                break;
-            case Relation relation:
-                JsonSerializer.Serialize(writer, relation, writeOptions);
-                break;
-            default:
-                JsonSerializer.Serialize(writer, value, writeOptions);
-                break;
+            var json = JsonSerializer.SerializeToNode(derived, options)!.AsObject();
+            json["type"] = JsonValue.Create(derived.DerivedType);
+            json.WriteTo(writer);
+            return;
         }
+
+        JsonSerializer.Serialize(writer, value, value.GetType(), options);
     }
 
-    private static Element? ReadElement(JsonDocument value, JsonSerializerOptions options)
+    /// <summary>
+    /// Find the type without moving the caller's reader, which is copied. It is normally the first property
+    /// </summary>
+    private static string ReadType(Utf8JsonReader reader)
     {
-        //static string? toCamelCase(string? input)
-        //{
-        //    if (string.IsNullOrEmpty(input))
-        //        return null;
-
-        //    return char.ToUpper(input.First()) + input.Substring(1);
-        //}
-
-        if (value.RootElement.TryGetProperty("type", out var typeElement))
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
         {
-            //if (Enum.TryParse<ElementType>(toCamelCase(typeElement.GetString()), out var type))
-            //{
-            switch (typeElement.GetString())
+            var isType = reader.ValueTextEquals("type"u8);
+            reader.Read();
+            if (isType)
             {
-                case "node"://ElementType.Node:
-                    return value.ToObject<Node>(options);
-                case "way":// ElementType.Way:
-                    return value.ToObject<Way>(options);
-                case "relation":// ElementType.Relation:
-                    return value.ToObject<Relation>(options);
-                default:
-                    //}
-                    //else
-                    //{
-                    throw new JsonException("Unknown Element-type");
+                return reader.GetString() ?? throw new JsonException("The type of an element is null");
             }
-        }
-        else
-        {
-            throw new JsonException("The type property is necessary for all Elements");
+            reader.Skip();
         }
 
-        return null;
+        throw new JsonException("The type property is necessary for all Elements");
     }
 }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Net.Http.Headers;
 
@@ -12,7 +13,7 @@ public class OverpassClientTests
     {
         var server = new FakeServer(_ => Respond(HttpStatusCode.OK, OneNode));
 
-        await CreateClient(server).Get("query");
+        await CreateClient(server).GetAsync("query");
 
         Assert.Equal(["OverpassNet"], server.UserAgents);
     }
@@ -24,7 +25,7 @@ public class OverpassClientTests
         var http = new HttpClient(server);
         http.DefaultRequestHeaders.UserAgent.ParseAdd("MyApp/2.0");
 
-        await new OverpassClient(http).Get("query");
+        await new OverpassClient(http).GetAsync("query");
 
         Assert.Equal(["MyApp/2.0"], server.UserAgents);
     }
@@ -38,10 +39,22 @@ public class OverpassClientTests
     {
         var server = new FakeServer(request => request < 3 ? Respond(status, "busy") : Respond(HttpStatusCode.OK, OneNode));
 
-        var result = await CreateClient(server).Get("query");
+        var result = await CreateClient(server).GetAsync("query");
 
         Assert.Single(result.Elements!);
         Assert.Equal(3, server.UserAgents.Count);
+    }
+
+    [Fact]
+    public async Task Get_Retries_AreLoggedToCallersLogger()
+    {
+        var server = new FakeServer(request => request < 3 ? Respond(HttpStatusCode.BadGateway, "busy") : Respond(HttpStatusCode.OK, OneNode));
+        var logger = new FakeLogger();
+        var options = new OverpassClientOptions { RetryDelay = TimeSpan.FromMilliseconds(1) };
+
+        await new OverpassClient(new HttpClient(server), options, logger).GetAsync("query");
+
+        Assert.Equal([LogLevel.Warning, LogLevel.Warning], logger.Levels);
     }
 
     [Fact]
@@ -49,7 +62,7 @@ public class OverpassClientTests
     {
         var server = new FakeServer(request => request < 2 ? throw new HttpRequestException("unreachable") : Respond(HttpStatusCode.OK, OneNode));
 
-        await CreateClient(server).Get("query");
+        await CreateClient(server).GetAsync("query");
 
         Assert.Equal(2, server.UserAgents.Count);
     }
@@ -59,7 +72,7 @@ public class OverpassClientTests
     {
         var server = new FakeServer(_ => Respond(HttpStatusCode.TooManyRequests, "busy"));
 
-        var exception = await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server).Get("query"));
+        var exception = await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server).GetAsync("query"));
 
         Assert.Equal(HttpStatusCode.TooManyRequests, exception.StatusCode);
         Assert.Equal(3, server.UserAgents.Count); //First attempt + 2 retries
@@ -70,7 +83,7 @@ public class OverpassClientTests
     {
         var server = new FakeServer(_ => Respond(HttpStatusCode.BadRequest, "parse error"));
 
-        var exception = await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server).Get("query"));
+        var exception = await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server).GetAsync("query"));
 
         Assert.Contains("parse error", exception.Message);
         Assert.Single(server.UserAgents);
@@ -87,7 +100,7 @@ public class OverpassClientTests
         });
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CreateClient(server).Get("query", cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CreateClient(server).GetAsync("query", cancellation.Token));
 
         Assert.Single(server.UserAgents);
     }
@@ -98,7 +111,7 @@ public class OverpassClientTests
         var server = new FakeServer(_ => Respond(HttpStatusCode.OK,
             """{"elements":[{"type":"node","id":1,"lat":1,"lon":2}],"remark":"runtime error: Query timed out"}"""));
 
-        var exception = await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server).Get("query"));
+        var exception = await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server).GetAsync("query"));
 
         Assert.Contains("Query timed out", exception.Message);
         Assert.Single(server.UserAgents);
@@ -111,7 +124,7 @@ public class OverpassClientTests
         var server = new FakeServer(_ => Respond(HttpStatusCode.OK,
             """<?xml version="1.0"?><html><body><p><strong style="color:#FF0000">Error</strong>: runtime error: open64: 2 No such file &amp; directory </p></body></html>"""));
 
-        var exception = await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server).Get("query"));
+        var exception = await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server).GetAsync("query"));
 
         Assert.EndsWith("runtime error: open64: 2 No such file & directory", exception.Message);
         Assert.Equal(3, server.UserAgents.Count);
@@ -130,7 +143,7 @@ public class OverpassClientTests
     {
         var server = new FakeServer(_ => Respond(HttpStatusCode.OK, OneNode));
 
-        await CreateClient(server).Get(query);
+        await CreateClient(server).GetAsync(query);
 
         Assert.Equal([expected], server.Queries);
     }
@@ -140,7 +153,7 @@ public class OverpassClientTests
     {
         var server = new FakeServer(_ => Respond(HttpStatusCode.OK, """<?xml version="1.0"?><osm version="0.6"></osm>"""));
 
-        var exception = await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server).Get("<osm-script/>"));
+        var exception = await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server).GetAsync("<osm-script/>"));
 
         Assert.Contains("did not return json", exception.Message);
         Assert.Single(server.UserAgents);
@@ -151,7 +164,7 @@ public class OverpassClientTests
     {
         var server = new FakeServer(request => request == 1 ? Respond(HttpStatusCode.BadGateway, "busy") : Respond(HttpStatusCode.OK, OneNode));
 
-        await CreateClient(server, "http://one/", "http://two/").Get("query");
+        await CreateClient(server, "http://one/", "http://two/").GetAsync("query");
 
         Assert.Equal(["http://one/", "http://two/"], server.Addresses);
     }
@@ -161,7 +174,7 @@ public class OverpassClientTests
     {
         var server = new FakeServer(request => request < 4 ? Respond(HttpStatusCode.BadGateway, "busy") : Respond(HttpStatusCode.OK, OneNode));
 
-        await CreateClient(server, "http://one/", "http://two/").Get("query");
+        await CreateClient(server, "http://one/", "http://two/").GetAsync("query");
 
         Assert.Equal(["http://one/", "http://two/", "http://one/", "http://two/"], server.Addresses);
     }
@@ -171,7 +184,7 @@ public class OverpassClientTests
     {
         var server = new FakeServer(_ => Respond(HttpStatusCode.BadRequest, "parse error"));
 
-        await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server, "http://one/", "http://two/").Get("query"));
+        await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server, "http://one/", "http://two/").GetAsync("query"));
 
         Assert.Equal(["http://one/"], server.Addresses);
     }
@@ -181,7 +194,7 @@ public class OverpassClientTests
     {
         var server = new FakeServer(_ => throw new TaskCanceledException("timeout", new TimeoutException()));
 
-        await Assert.ThrowsAsync<TaskCanceledException>(() => CreateClient(server, "http://one/", "http://two/").Get("query"));
+        await Assert.ThrowsAsync<TaskCanceledException>(() => CreateClient(server, "http://one/", "http://two/").GetAsync("query"));
 
         Assert.Equal(["http://one/", "http://two/"], server.Addresses);
     }
@@ -198,7 +211,7 @@ public class OverpassClientTests
         });
         var client = new OverpassClient(new HttpClient(server), new OverpassClientOptions { MaxRetries = 2, RetryDelay = TimeSpan.FromMilliseconds(200) });
 
-        await Assert.ThrowsAsync<OverpassException>(() => client.Get("query"));
+        await Assert.ThrowsAsync<OverpassException>(() => client.GetAsync("query"));
 
         //Delays are 75% to 125% of 200ms then 400ms. Only minimums are checked, as a busy machine can add to them
         Assert.InRange((times[1] - times[0]).TotalMilliseconds, 130, double.MaxValue);
@@ -206,15 +219,38 @@ public class OverpassClientTests
     }
 
     [Fact]
-    public async Task GetAsync_UsesClientAndCancellationToken()
+    public async Task Get_BuiltQuery_UsesCancellationToken()
     {
         var server = new FakeServer(_ => Respond(HttpStatusCode.OK, OneNode));
-        var query = new Query.OverpassQueryBuilder().Area(1);
+        var query = new Query.OverpassQueryBuilder().Nodes(node => node.WithId(1)).Output();
 
-        await query.GetAsync(CreateClient(server));
+        await CreateClient(server).GetAsync(query);
 
         Assert.Single(server.Addresses);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => query.GetAsync(CreateClient(server), new CancellationToken(true)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CreateClient(server).GetAsync(query, new CancellationToken(true)));
+    }
+
+    [Fact]
+    public async Task Get_ResultWithoutLicence_IncludesOpenStreetMapLicence()
+    {
+        var server = new FakeServer(_ => Respond(HttpStatusCode.OK, OneNode));
+
+        var result = await CreateClient(server).GetAsync("query");
+
+        Assert.Equal("© OpenStreetMap contributors", result.Copyright);
+        Assert.Equal("https://www.openstreetmap.org/copyright", result.Attribution);
+        Assert.Equal("https://opendatacommons.org/licenses/odbl/1-0/", result.License);
+        Assert.Contains(OsmLicense.LicenseUrl, OsmSerializer.Serialize(result));
+    }
+
+    [Fact]
+    public async Task Get_ResultWithLicence_KeepsIt()
+    {
+        var server = new FakeServer(_ => Respond(HttpStatusCode.OK, """{"copyright":"a","attribution":"b","license":"c","elements":[]}"""));
+
+        var result = await CreateClient(server).GetAsync("query");
+
+        Assert.Equal(("a", "b", "c"), (result.Copyright, result.Attribution, result.License));
     }
 
     [Fact]
@@ -223,7 +259,7 @@ public class OverpassClientTests
         var server = new FakeServer(_ => Respond(HttpStatusCode.OK,
             """{"elements":[{"type":"node","id":1,"lat":1,"lon":1,"uid":77},{"type":"node","id":2,"lat":2,"lon":2,"uid":77}]}"""));
 
-        var result = await CreateClient(server).Get("query");
+        var result = await CreateClient(server).GetAsync("query");
 
         Assert.Equal([1UL, 2UL], result.Nodes.Keys.Order());
     }
@@ -240,6 +276,16 @@ public class OverpassClientTests
 
     private static HttpResponseMessage Respond(HttpStatusCode status, string body) =>
         new(status) { Content = new StringContent(body) };
+
+    private class FakeLogger : ILogger<OverpassClient>
+    {
+        public List<LogLevel> Levels { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Levels.Add(logLevel);
+    }
 
     /// <summary>
     /// Responds using the number of the request, starting from 1

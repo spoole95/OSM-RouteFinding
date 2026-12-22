@@ -9,7 +9,7 @@ internal static class OsmSerializer
 {
     private static readonly JsonSerializerOptions _serializerOptions = new JsonSerializerOptions
     {
-        IgnoreNullValues = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
@@ -26,7 +26,7 @@ internal static class OsmSerializer
 
     public static async Task<ElementCollection?> Deserialize(Stream jsonStream)
     {
-        return await JsonSerializer.DeserializeAsync<ElementCollection>(jsonStream, _serializerOptions);
+        return await JsonSerializer.DeserializeAsync<ElementCollection>(jsonStream, _serializerOptions).ConfigureAwait(false);
     }
 
     public static string? Serialize(ElementCollection? elements)

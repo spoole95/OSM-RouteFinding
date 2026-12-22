@@ -1,6 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Console;
-using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging.Abstractions;
 using OverpassNet.Entities;
 using OverpassNet.Query;
 using System.Net;
@@ -13,42 +12,40 @@ public class OverpassClient
 {
     private readonly HttpClient _client;
     private readonly OverpassClientOptions _options;
-    private ILogger<OverpassClient> _logger;
+    private readonly ILogger<OverpassClient> _logger;
 
-    public OverpassClient(HttpClient client, OverpassClientOptions? options = null)
+    /// <param name="client">Used for all requests, so its timeout, proxy and handlers apply</param>
+    /// <param name="options">Servers and retries, or null to use the main public server</param>
+    /// <param name="logger">Receives a warning each time a request is retried, or null for no logging</param>
+    public OverpassClient(HttpClient client, OverpassClientOptions? options = null, ILogger<OverpassClient>? logger = null)
     {
         _client = client;
         _options = options ?? new OverpassClientOptions();
+        _logger = logger ?? NullLogger<OverpassClient>.Instance;
+
         if (_options.Endpoints.Count == 0)
         {
             throw new ArgumentException("At least one endpoint is needed", nameof(options));
         }
-
-        var configureNamedOptions = new ConfigureNamedOptions<ConsoleLoggerOptions>(
-            "",
-            null);
-        var optionsFactory = new OptionsFactory<ConsoleLoggerOptions>(
-            new[] { configureNamedOptions },
-            Enumerable.Empty<IPostConfigureOptions<ConsoleLoggerOptions>>()
-        );
-        var optionsMonitor = new OptionsMonitor<ConsoleLoggerOptions>(
-            optionsFactory,
-            Enumerable.Empty<IOptionsChangeTokenSource<ConsoleLoggerOptions>>(),
-            new OptionsCache<ConsoleLoggerOptions>());
-
-        _logger = new LoggerFactory(
-            new[] { new ConsoleLoggerProvider(optionsMonitor) },
-            new LoggerFilterOptions { MinLevel = LogLevel.Information })
-            .CreateLogger<OverpassClient>();
     }
 
     /// <summary>
-    /// Run an Overpass QL query
+    /// Run a query
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The query has no output</exception>
+    /// <exception cref="OverpassException">The server rejected the query, or could not complete it</exception>
+    public Task<ElementCollection> GetAsync(OverpassQueryBuilder query, CancellationToken cancellationToken = default) =>
+        GetAsync(query.Build(), cancellationToken);
+
+    /// <summary>
+    /// Run a query written in Overpass QL.
+    /// <b>Never include text from users, even with $"...".</b> It is sent as it is, so they could change the query.
+    /// Prefer <see cref="GetAsync(OverpassQueryBuilder, CancellationToken)"/>, which is safe
     /// </summary>
     /// <param name="query">The query. [out:json] is added when missing, and replaces any other output format</param>
     /// <param name="cancellationToken"></param>
     /// <exception cref="OverpassException">The server rejected the query, or could not complete it</exception>
-    public async Task<ElementCollection> Get(string query, CancellationToken cancellationToken = default)
+    public async Task<ElementCollection> GetAsync(string query, CancellationToken cancellationToken = default)
     {
         query = QueryText.WithJsonOutput(query);
         var retryDelay = _options.RetryDelay;
@@ -65,9 +62,9 @@ public class OverpassClient
                 TimeSpan? retryAfter = null;
                 try
                 {
-                    using var response = await Send(endpoint, query, cancellationToken);
+                    using var response = await Send(endpoint, query, cancellationToken).ConfigureAwait(false);
                     retryAfter = GetRetryAfter(response);
-                    return ReadElements(await response.Content.ReadAsStringAsync(cancellationToken), response.StatusCode);
+                    return ReadElements(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false), response.StatusCode);
                 }
                 catch (Exception e) when (IsTransient(e) && !(isLastServer && attempt >= _options.MaxRetries))
                 {
@@ -85,7 +82,7 @@ public class OverpassClient
 
             //Vary the delay so that clients which failed together don't all retry together
             var backoff = retryDelay * (0.75 + Random.Shared.NextDouble() / 2);
-            await Task.Delay(serverDelay > backoff ? serverDelay : backoff, cancellationToken);
+            await Task.Delay(serverDelay > backoff ? serverDelay : backoff, cancellationToken).ConfigureAwait(false);
             retryDelay *= 2;
         }
     }
@@ -98,7 +95,7 @@ public class OverpassClient
             request.Headers.UserAgent.ParseAdd(_options.UserAgent);
         }
 
-        return await _client.SendAsync(request, cancellationToken);
+        return await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     private static ElementCollection ReadElements(string body, HttpStatusCode statusCode)
@@ -130,6 +127,12 @@ public class OverpassClient
         {
             throw new OverpassException(elements.Remark, statusCode);
         }
+
+        //Overpass only describes the licence in a sentence, so fill in the same fields as the OpenStreetMap API.
+        //That keeps the licence with the data when it is saved or passed on
+        elements.Copyright ??= OsmLicense.Copyright;
+        elements.Attribution ??= OsmLicense.AttributionUrl;
+        elements.License ??= OsmLicense.LicenseUrl;
 
         return elements;
     }

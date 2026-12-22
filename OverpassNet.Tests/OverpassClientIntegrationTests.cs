@@ -14,16 +14,10 @@ public class OverpassClientIntegrationTests
     [Fact, Trait("Category", "Integration")]
     public async Task CanalsInArea_ShouldQuery()
     {
-        var result = await new OverpassQueryBuilder()
-                .Relation(8485220)
-                .ToArea(".lei")
-                .Union((qb) =>
-                    qb.WayByTag("area.lei")
-                    .WithTag("waterway", "canal")
-                    .RecurseDown()
-                    )
-                .Output()
-                .GetAsync();
+        var result = await new OverpassClient(new HttpClient()).GetAsync(new OverpassQueryBuilder()
+            .Ways(way => way.WithTag("waterway", "canal").InAreaOfRelation(8485220))
+            .IncludeMembers()
+            .Output());
 
         _outputHelper.WriteLine($"{result.Elements.Count} elements returned");
         Assert.True(result.Elements?.Count > 0);

@@ -1,0 +1,18 @@
+{
+    "elements": [
+        { "type": "way", "id": 1, "center": { "lat": 1.5, "lon": 2.5 }, "nodes": [ 1, 2 ] },
+        {
+            "type": "way", "id": 2, "bounds": { "minlat": 1.5, "minlon": 2.5, "maxlat": 3.5, "maxlon": 4.5 },
+            "nodes": [ 1, 2 ], "geometry": [ { "lat": 1.5, "lon": 2.5 }, null ]
+        },
+        {
+            "type": "relation", "id": 3, "members": [
+                { "type": "node", "ref": 1, "role": "stop", "lat": 1.5, "lon": 2.5 },
+                { "type": "way", "ref": 1, "role": "", "geometry": [ { "lat": 1.5, "lon": 2.5 } ] }
+            ]
+        },
+        { "type": "area", "id": 3600000003, "tags": { "name": "Town" } },
+        { "type": "count", "id": 0, "tags": { "nodes": "1", "ways": "2", "relations": "0", "total": "3" } },
+        { "id": 4, "type": "road", "geometry": { "type": "Point", "coordinates": [ 2.5, 1.5 ] }, "tags": { "name": "High Street" } }
+    ]
+}

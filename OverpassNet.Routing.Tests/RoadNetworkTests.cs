@@ -1,7 +1,8 @@
 ﻿using OverpassNet.Entities;
+using System.Net;
 
-namespace RouteFinding.Tests;
-public class ElementCollectionTests
+namespace OverpassNet.Routing.Tests;
+public class RoadNetworkTests
 {
     [Fact]
     public void Neighbours_ShouldReturnCorrectNeighbours()
@@ -26,7 +27,7 @@ public class ElementCollectionTests
         };
 
         // Act
-        var neighbours = map.Neighbours(node2);
+        var neighbours = new RoadNetwork(map).Neighbours(node2);
 
         // Assert
         Assert.Equal(2, neighbours.Count);
@@ -41,7 +42,7 @@ public class ElementCollectionTests
         var roundabout = new Way(1) { Nodes = [1, 2, 3, 4, 1] };
         var map = new ElementCollection { Elements = [.. nodes, roundabout] };
 
-        var neighbours = map.Neighbours(nodes[0]);
+        var neighbours = new RoadNetwork(map).Neighbours(nodes[0]);
 
         Assert.Equal([2L, 4L], neighbours.Select(x => x.Id).Order());
     }
@@ -53,7 +54,7 @@ public class ElementCollectionTests
         var node2 = new Node(2) { UId = 77 };
         var map = new ElementCollection { Elements = [node1, node2, new Way(1) { Nodes = [1, 2] }] };
 
-        Assert.Equal([node2], map.Neighbours(node1));
+        Assert.Equal([node2], new RoadNetwork(map).Neighbours(node1));
     }
 
     [Fact]
@@ -63,7 +64,7 @@ public class ElementCollectionTests
         var node2 = new Node(2);
         var map = new ElementCollection { Elements = [node1, node2, new Way(1) { Nodes = [1, 2] }, new Way(2) { Nodes = [2, 1] }] };
 
-        Assert.Equal([node2], map.Neighbours(node1));
+        Assert.Equal([node2], new RoadNetwork(map).Neighbours(node1));
     }
 
     [Fact]
@@ -72,7 +73,7 @@ public class ElementCollectionTests
         var node = new Node(1);
         var map = new ElementCollection { Elements = [node] };
 
-        Assert.Empty(map.Neighbours(node));
+        Assert.Empty(new RoadNetwork(map).Neighbours(node));
     }
 
     [Fact]
@@ -82,28 +83,28 @@ public class ElementCollectionTests
         var node3 = new Node(3);
         var map = new ElementCollection { Elements = [node1, node3, new Way(1) { Nodes = [1, 2, 3] }] };
 
-        Assert.Empty(map.Neighbours(node1));
+        Assert.Empty(new RoadNetwork(map).Neighbours(node1));
     }
 
     [Fact]
-    public void Neighbours_CalledAgain_ShouldUseCache()
+    public async Task LoadAsync_ShouldQueryForWaysWithTheirNodes()
     {
-        var node1 = new Node(1);
-        var map = new ElementCollection { Elements = [node1, new Node(2), new Way(1) { Nodes = [1, 2] }] };
+        var server = new FakeServer("""{"elements":[{"type":"way","id":1,"nodes":[1,2]},{"type":"node","id":1,"lat":1,"lon":2},{"type":"node","id":2,"lat":1,"lon":3}]}""");
 
-        Assert.Same(map.Neighbours(node1), map.Neighbours(node1));
+        var network = await RoadNetwork.LoadAsync(new OverpassClient(new HttpClient(server)), new BoundingBox(1, 2, 3, 4));
+
+        Assert.Equal([2L], network.Neighbours(network.Nodes[1]).Select(x => x.Id));
+        Assert.Contains("""way["highway"](1,2,3,4);""", server.Query);
     }
 
-    [Fact]
-    public void Neighbours_DifferentMaps_ShouldNotShareCache()
+    private class FakeServer(string response) : HttpMessageHandler
     {
-        var node1 = new Node(1);
-        var node2 = new Node(2);
-        var node3 = new Node(3);
-        var map1 = new ElementCollection { Elements = [node1, node2, new Way(1) { Nodes = [1, 2] }] };
-        var map2 = new ElementCollection { Elements = [node1, node3, new Way(1) { Nodes = [1, 3] }] };
+        public string? Query { get; private set; }
 
-        Assert.Equal([node2], map1.Neighbours(node1));
-        Assert.Equal([node3], map2.Neighbours(node1));
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Query = WebUtility.UrlDecode(await request.Content!.ReadAsStringAsync(cancellationToken));
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response, System.Text.Encoding.UTF8, "application/json") };
+        }
     }
 }
