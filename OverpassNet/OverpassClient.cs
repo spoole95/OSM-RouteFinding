@@ -118,6 +118,12 @@ public class OverpassClient
             throw new OverpassException(elements.Remark, statusCode);
         }
 
+        //Overpass only describes the licence in a sentence, so fill in the same fields as the OpenStreetMap API.
+        //That keeps the licence with the data when it is saved or passed on
+        elements.Copyright ??= OsmLicense.Copyright;
+        elements.Attribution ??= OsmLicense.AttributionUrl;
+        elements.License ??= OsmLicense.LicenseUrl;
+
         return elements;
     }
 

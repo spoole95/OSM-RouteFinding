@@ -9,11 +9,18 @@
     <Authors>spoole95</Authors>
     <Description>Route finding over OpenStreetMap data loaded with OverpassNet.</Description>
     <PackageTags>openstreetmap;osm;routing;astar</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/spoole95/OSM-RouteFinding</RepositoryUrl>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\OverpassNet\OverpassNet.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" />
+    <None Include="..\LICENSE;..\LICENSE-DATA.md" Pack="true" PackagePath="" Visible="false" />
   </ItemGroup>
 
 </Project>

@@ -231,6 +231,29 @@ public class OverpassClientTests
     }
 
     [Fact]
+    public async Task Get_ResultWithoutLicence_IncludesOpenStreetMapLicence()
+    {
+        var server = new FakeServer(_ => Respond(HttpStatusCode.OK, OneNode));
+
+        var result = await CreateClient(server).Get("query");
+
+        Assert.Equal("© OpenStreetMap contributors", result.Copyright);
+        Assert.Equal("https://www.openstreetmap.org/copyright", result.Attribution);
+        Assert.Equal("https://opendatacommons.org/licenses/odbl/1-0/", result.License);
+        Assert.Contains(OsmLicense.LicenseUrl, OsmSerializer.Serialize(result));
+    }
+
+    [Fact]
+    public async Task Get_ResultWithLicence_KeepsIt()
+    {
+        var server = new FakeServer(_ => Respond(HttpStatusCode.OK, """{"copyright":"a","attribution":"b","license":"c","elements":[]}"""));
+
+        var result = await CreateClient(server).Get("query");
+
+        Assert.Equal(("a", "b", "c"), (result.Copyright, result.Attribution, result.License));
+    }
+
+    [Fact]
     public async Task Get_ElementsWithSameEditor_AreIndexedById()
     {
         var server = new FakeServer(_ => Respond(HttpStatusCode.OK,
