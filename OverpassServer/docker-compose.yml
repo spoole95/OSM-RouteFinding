@@ -1,0 +1,36 @@
+# Local Overpass API server, loaded with one regional extract. See README.md
+name: osm-overpass
+
+services:
+  overpass:
+    image: wiktorn/overpass-api:v0.7.62.11@sha256:aa5f8e2a62ab89fc866ae0b6911166757551a5d2c9d072faa235a71781fd2ec9
+    ports:
+      # Only reachable from this machine
+      - "127.0.0.1:${OVERPASS_PORT:-12345}:80"
+    environment:
+      OVERPASS_MODE: init
+      # A county sized extract is cut off at the county border, which leaves the border itself incomplete, and then
+      # Overpass can't create the area for that county. So load the region around it.
+      OVERPASS_PLANET_URL: ${OVERPASS_EXTRACT_URL:-https://download.openstreetmap.fr/extracts/europe/united_kingdom/england/east_midlands-latest.osm.pbf}
+      # The image imports osm.bz2, extracts are usually only provided as pbf
+      OVERPASS_PLANET_PREPROCESS: "mv /db/planet.osm.bz2 /db/planet.osm.pbf && osmium cat -o /db/planet.osm.bz2 /db/planet.osm.pbf && rm /db/planet.osm.pbf"
+      # Editor metadata isn't needed
+      OVERPASS_META: "no"
+      # Needed for area queries, such as map_to_area
+      OVERPASS_USE_AREAS: "true"
+      OVERPASS_RULES_LOAD: "10"
+      # Carry on and serve requests once the import finishes
+      OVERPASS_STOP_AFTER_INIT: "false"
+      # Benchmarks and retries repeat the same query
+      OVERPASS_ALLOW_DUPLICATE_QUERIES: "yes"
+    volumes:
+      - overpass-db:/db
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf 'http://localhost/api/interpreter?data=%5Bout:json%5D;node(1);out;' | grep -q '\"elements\"'"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 90m
+
+volumes:
+  overpass-db:

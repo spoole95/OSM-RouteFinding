@@ -20,6 +20,11 @@ public class ElementCollection
 
     public string? License { get; set; }
 
+    /// <summary>
+    /// Message from the Overpass server about how the query ran, e.g. a warning
+    /// </summary>
+    public string? Remark { get; set; }
+
     public IReadOnlyCollection<Element>? Elements { get; set; }
 
     [JsonIgnore]
@@ -150,7 +155,7 @@ public class ElementCollection
             switch (element)
             {
                 case Node when element is Node node:
-                    nodes.TryAdd(element.UId ?? (ulong)element.Id, node);
+                    nodes.TryAdd((ulong)element.Id, node);
                     //Determine min/max for this thread, then compute once finished (reduces bottleneck when most elements are nodes)
                     //localMinMax.minLat = Math.Min(localMinMax.minLat, node.Lat);
                     //localMinMax.minLon = Math.Min(localMinMax.minLon, node.Lon);
@@ -167,10 +172,10 @@ public class ElementCollection
                     }
                     break;
                 case Way when element is Way way:
-                    ways.TryAdd(element.UId ?? (ulong)element.Id, way);
+                    ways.TryAdd((ulong)element.Id, way);
                     break;
                 case Relation when element is Relation relation:
-                    relations.TryAdd(element.UId ?? (ulong)element.Id, relation);
+                    relations.TryAdd((ulong)element.Id, relation);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(element.Type), $"Unknown element type: {element.Type}");

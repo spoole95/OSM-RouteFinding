@@ -1,8 +1,10 @@
-﻿using OverpassNet.Entities;
+﻿using OverpassNet;
+using OverpassNet.Entities;
 using OverpassNet.Extensions;
 using OverpassNet.Query;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -34,6 +36,11 @@ public partial class MainWindow : Window
         //    .EndUnion()
         //    .Output()
         //    .GetAsync();
+        //Use the local server when it is running (see OverpassServer), otherwise the public one
+        var client = new OverpassClient(new HttpClient(), new OverpassClientOptions
+        {
+            Endpoints = [new Uri("http://127.0.0.1:12345/api/interpreter"), OverpassClientOptions.PublicServer]
+        });
         elements = await new OverpassQueryBuilder()
                 .Relation(8485220)
                 .ToArea(".lei")
@@ -43,7 +50,7 @@ public partial class MainWindow : Window
                 .RecurseDown()
                 .EndUnion()
                 .Output()
-                .GetAsync();
+                .GetAsync(client);
 
         timer.Tick += new EventHandler(timer_Tick);
         timer.Interval = TimeSpan.FromSeconds(1);

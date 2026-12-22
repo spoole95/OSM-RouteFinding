@@ -7,6 +7,8 @@ namespace OverpassNet.Query;
 
 public class OverpassQueryBuilder
 {
+    private static readonly Lazy<OverpassClient> DefaultClient = new(() => new OverpassClient(new HttpClient()));
+
     internal readonly List<string> QueryBlocks = new();
 
     /// <summary>
@@ -25,11 +27,11 @@ public class OverpassQueryBuilder
     /// Get area by name
     /// </summary>
     /// <param name="name"></param>
-    /// <returns>First area by popularity with that name</returns>
+    /// <returns>All areas with exactly that name</returns>
     public ElementalQueryBuilder Area(string name)
     {
         QueryBlocks.Add("area");
-        QueryBlocks.Add($"area('{name}');");
+        QueryBlocks.Add($"[\"name\"=\"{QueryText.Escape(name)}\"];");
         return this.ToElementalBuilder();
     }
 
@@ -46,7 +48,8 @@ public class OverpassQueryBuilder
     public ElementalQueryBuilder Way(double minLat, double minLon, double maxLat, double maxLon)
     {
         QueryBlocks.Add("way");
-        QueryBlocks.Add($"({minLat}, {minLon}, {maxLat}, {maxLon});");
+        //Overpass needs decimal points whatever the current culture
+        QueryBlocks.Add(FormattableString.Invariant($"({minLat}, {minLon}, {maxLat}, {maxLon});"));
         return this.ToElementalBuilder();
     }
 
@@ -121,14 +124,18 @@ public class OverpassQueryBuilder
         return query.ToString();
     }
 
-    public async Task<ElementCollection> GetAsync()
+    /// <summary>
+    /// Run the query
+    /// </summary>
+    /// <param name="client">Client to use, or null for one with the default options</param>
+    /// <param name="cancellationToken"></param>
+    public async Task<ElementCollection> GetAsync(OverpassClient? client = null, CancellationToken cancellationToken = default)
     {
         string query = BuildQuery();
-        var client = new OverpassClient(new HttpClient());
 
-        var result = await client.Get(query);
+        var result = await (client ?? DefaultClient.Value).Get(query, cancellationToken);
 
-        if (result.Elements.Count == 0)
+        if (result.Elements is not { Count: > 0 })
         {
             throw new Exception("No elements found");
         }

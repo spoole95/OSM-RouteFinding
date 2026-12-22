@@ -3,28 +3,32 @@
 namespace RouteFinding;
 internal static class ElementCollectionExtensions
 {
-    //TODO - tests
     public static HashSet<Node> Neighbours(this ElementCollection map, Node current)
     {
-        var neighbours = new List<Node>();
+        var neighbours = new HashSet<Node>();
+        var currentId = (ulong)current.Id;
 
         foreach (var way in map.Ways.Values)
         {
-            if (way.Nodes.Contains(current.UId ?? (ulong)current.Id))
+            //A way can visit a node more than once (closed ways such as roundabouts, or ways that cross themselves)
+            for (var i = 0; i < way.Nodes.Length; i++)
             {
-                //Node is in this way
-                var index = way.Nodes.ToList().IndexOf(current.UId ?? (ulong)current.Id);
-
-                if( map.Nodes.TryGetValue(way.Nodes.ElementAtOrDefault(index - 1), out var n1))
+                if (way.Nodes[i] != currentId)
                 {
-                    neighbours.Add(n1);
+                    continue;
                 }
-                if( map.Nodes.TryGetValue(way.Nodes.ElementAtOrDefault(index + 1), out var n2))
+
+                if (i > 0 && map.Nodes.TryGetValue(way.Nodes[i - 1], out var previous))
                 {
-                    neighbours.Add(n2);
+                    neighbours.Add(previous);
+                }
+                if (i < way.Nodes.Length - 1 && map.Nodes.TryGetValue(way.Nodes[i + 1], out var next))
+                {
+                    neighbours.Add(next);
                 }
             }
         }
-        return neighbours.Where(x => x != null).ToHashSet();
+
+        return neighbours;
     }
 }

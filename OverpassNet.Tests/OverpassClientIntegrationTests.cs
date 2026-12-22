@@ -1,5 +1,4 @@
 ﻿using OverpassNet.Query;
-using System.ComponentModel;
 using Xunit.Abstractions;
 
 namespace OverpassNet.Tests;
@@ -12,7 +11,7 @@ public class OverpassClientIntegrationTests
         _outputHelper = outputHelper;
     }
 
-    [Fact, Category("Integration")]
+    [Fact, Trait("Category", "Integration")]
     public async Task CanalsInArea_ShouldQuery()
     {
         var result = await new OverpassQueryBuilder()

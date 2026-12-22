@@ -33,4 +33,26 @@ public class ElementCollectionTests
         Assert.Contains(node1, neighbours);
         Assert.Contains(node3, neighbours);
     }
+
+    [Fact]
+    public void Neighbours_ClosedWay_ShouldLinkFirstAndLastNodes()
+    {
+        var nodes = Enumerable.Range(1, 4).Select(id => new Node(id)).ToArray();
+        var roundabout = new Way(1) { Nodes = [1, 2, 3, 4, 1] };
+        var map = new ElementCollection { Elements = [.. nodes, roundabout] };
+
+        var neighbours = map.Neighbours(nodes[0]);
+
+        Assert.Equal([2L, 4L], neighbours.Select(x => x.Id).Order());
+    }
+
+    [Fact]
+    public void Neighbours_NodeWithEditor_ShouldBeFoundById()
+    {
+        var node1 = new Node(1) { UId = 77 };
+        var node2 = new Node(2) { UId = 77 };
+        var map = new ElementCollection { Elements = [node1, node2, new Way(1) { Nodes = [1, 2] }] };
+
+        Assert.Equal([node2], map.Neighbours(node1));
+    }
 }
