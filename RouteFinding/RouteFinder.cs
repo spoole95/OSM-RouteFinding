@@ -3,56 +3,59 @@
 namespace RouteFinding;
 public static class RouteFinder
 {
+    /// <summary>
+    /// Find the shortest route between two nodes
+    /// </summary>
+    /// <returns>Every node along the route including the start and goal, or null when they are not connected</returns>
     public static List<Node>? AStar(Node start, Node goal, ElementCollection map)
     {
-        var openList = new List<Node> { start };
-        var closedList = new HashSet<Node>();
+        //Nodes to explore, lowest F score first. F is the distance from the start (G) plus the estimate to the goal (H)
+        var openQueue = new PriorityQueue<Node, double>();
+        var closedList = new HashSet<long>();
 
-        // Dictionaries to hold g(n), h(n) and parent pointers
+        // Dictionaries to hold g(n) and parent pointers
         var gScore = new Dictionary<long, double> { { start.Id, 0 } };
-        var hScore = new Dictionary<long, double> { { start.Id, Distance.Between(start, goal) } };
         var parentMap = new Dictionary<long, Node>();
 
-        //While there is nodes we can explore
-        while (openList.Count > 0)
-        {
-            //Find the node in the open list with the lowest F score
-            var current = openList.OrderBy(x => gScore[x.Id] + hScore[x.Id]).First();
+        openQueue.Enqueue(start, Distance.Between(start, goal));
 
+        //While there is nodes we can explore
+        while (openQueue.TryDequeue(out var current, out _))
+        {
             if (current.Id == goal.Id)
             {
                 //We have reached the goal, reconstruct the path
                 return ReconstructPath(parentMap, current);
             }
 
-            //We are at the current node, remove it from the open list
-            openList.Remove(current);
-            closedList.Add(current);
-
-            foreach(var neighbour in map.Neighbours(current))
+            if (!closedList.Add(current.Id))
             {
-                if (closedList.Contains(neighbour))
+                //Already explored. A node is queued again each time a shorter way to it is found, as the queue can't
+                //change the priority of an existing entry, so the longer ones are left behind
+                continue;
+            }
+
+            var currentGScore = gScore[current.Id];
+
+            foreach (var neighbour in map.Neighbours(current))
+            {
+                if (closedList.Contains(neighbour.Id))
                 {
                     //We have already explored this node
                     continue;
                 }
 
                 // Tentative gScore (current gScore + distance to neighbor)
-                double tentativeGScore = gScore[current.Id] + Distance.Between(current, neighbour);
+                double tentativeGScore = currentGScore + Distance.Between(current, neighbour);
 
-                if (!gScore.ContainsKey(neighbour.Id) || tentativeGScore < gScore[neighbour.Id])
+                if (!gScore.TryGetValue(neighbour.Id, out var existingGScore) || tentativeGScore < existingGScore)
                 {
-                    // Update gScore and hScore
                     gScore[neighbour.Id] = tentativeGScore;
-                    hScore[neighbour.Id] = Distance.Between(neighbour, goal);
 
                     // Set the current node as the parent of the neighbor
                     parentMap[neighbour.Id] = current;
 
-                    if (!openList.Contains(neighbour))
-                    {
-                        openList.Add(neighbour);
-                    }
+                    openQueue.Enqueue(neighbour, tentativeGScore + Distance.Between(neighbour, goal));
                 }
             }
         }
