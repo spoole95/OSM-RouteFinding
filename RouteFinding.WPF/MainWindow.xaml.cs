@@ -2,6 +2,7 @@
 using OverpassNet.Entities;
 using OverpassNet.Extensions;
 using OverpassNet.Query;
+using OverpassNet.Routing;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net.Http;

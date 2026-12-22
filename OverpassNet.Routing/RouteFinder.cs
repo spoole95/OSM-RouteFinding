@@ -1,6 +1,6 @@
 ﻿using OverpassNet.Entities;
 
-namespace RouteFinding;
+namespace OverpassNet.Routing;
 public static class RouteFinder
 {
     /// <summary>

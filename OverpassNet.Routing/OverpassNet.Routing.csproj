@@ -4,7 +4,6 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <PackageId>OverpassNet.Routing</PackageId>
     <VersionPrefix>0.1.0</VersionPrefix>
     <Authors>spoole95</Authors>
     <Description>Route finding over OpenStreetMap data loaded with OverpassNet.</Description>

@@ -1,6 +1,6 @@
 {
   "profiles": {
-    "RouteFinding": {
+    "OverpassNet.Routing": {
       "commandName": "Project"
     },
     "WSL": {

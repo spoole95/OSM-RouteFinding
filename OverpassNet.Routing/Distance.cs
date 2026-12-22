@@ -1,6 +1,6 @@
 ﻿using OverpassNet.Entities;
 
-namespace RouteFinding;
+namespace OverpassNet.Routing;
 internal static class Distance
 {
     /// <summary>

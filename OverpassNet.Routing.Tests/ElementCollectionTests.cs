@@ -1,6 +1,6 @@
 ﻿using OverpassNet.Entities;
 
-namespace RouteFinding.Tests;
+namespace OverpassNet.Routing.Tests;
 public class ElementCollectionTests
 {
     [Fact]

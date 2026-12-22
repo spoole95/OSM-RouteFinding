@@ -1,4 +1,4 @@
-﻿namespace RouteFinding;
+﻿namespace OverpassNet.Routing;
 public static class MathExtensions
 {
     /// <summary>

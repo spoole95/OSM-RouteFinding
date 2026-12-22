@@ -5,7 +5,7 @@ Query OpenStreetMap data and find routes over it in .NET, designed to work on la
 | Project | |
 |---|---|
 | [OverpassNet](OverpassNet/README.md) | Client and query builder for the [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) |
-| [OverpassNet.Routing](RouteFinding/README.md) | A* route finding |
+| [OverpassNet.Routing](OverpassNet.Routing/README.md) | A* route finding |
 | RouteFinding.WPF | Demo that draws a map and a route |
 | [OverpassServer](OverpassServer/README.md) | Local Overpass server in Docker, for development and offline use |
 

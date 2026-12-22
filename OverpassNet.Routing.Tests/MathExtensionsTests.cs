@@ -1,4 +1,4 @@
-namespace RouteFinding.Tests;
+namespace OverpassNet.Routing.Tests;
 
 public class MathExtensionsTests
 {

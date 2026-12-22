@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.13.35806.99
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RouteFinding", "RouteFinding\RouteFinding.csproj", "{15179517-9C7F-48E1-B748-917DE3D76AC8}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OverpassNet.Routing", "OverpassNet.Routing\OverpassNet.Routing.csproj", "{15179517-9C7F-48E1-B748-917DE3D76AC8}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OverpassNet", "OverpassNet\OverpassNet.csproj", "{19E9A987-2076-4E90-AD3D-1D76C1C301E8}"
 EndProject
@@ -11,7 +11,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OverpassNet.Tests", "Overpa
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RouteFinding.WPF", "RouteFinding.WPF\RouteFinding.WPF.csproj", "{A4C95254-837B-4CC6-A1DC-5DCDEF771B90}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RouteFinding.Tests", "RouteFinding.Tests\RouteFinding.Tests.csproj", "{CDF064BE-509B-437F-B9FB-E7CDEC08B3B8}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OverpassNet.Routing.Tests", "OverpassNet.Routing.Tests\OverpassNet.Routing.Tests.csproj", "{CDF064BE-509B-437F-B9FB-E7CDEC08B3B8}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "OverpassServer", "OverpassServer", "{6B0B4B5C-2C57-4E0B-9B53-5D5A0F6B7E21}"
 	ProjectSection(SolutionItems) = preProject

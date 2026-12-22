@@ -2,7 +2,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace RouteFinding;
+namespace OverpassNet.Routing;
 internal static class ElementCollectionExtensions
 {
     //Neighbours of every node by node id, for each map. Entries are removed when their map is garbage collected

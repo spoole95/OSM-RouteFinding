@@ -11,7 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OverpassNet\OverpassNet.csproj" />
-    <ProjectReference Include="..\RouteFinding\RouteFinding.csproj" />
+    <ProjectReference Include="..\OverpassNet.Routing\OverpassNet.Routing.csproj" />
   </ItemGroup>
 
 </Project>
