@@ -55,4 +55,55 @@ public class ElementCollectionTests
 
         Assert.Equal([node2], map.Neighbours(node1));
     }
+
+    [Fact]
+    public void Neighbours_LinkedByTwoWays_ShouldBeReturnedOnce()
+    {
+        var node1 = new Node(1);
+        var node2 = new Node(2);
+        var map = new ElementCollection { Elements = [node1, node2, new Way(1) { Nodes = [1, 2] }, new Way(2) { Nodes = [2, 1] }] };
+
+        Assert.Equal([node2], map.Neighbours(node1));
+    }
+
+    [Fact]
+    public void Neighbours_NodeWithoutWay_ShouldBeEmpty()
+    {
+        var node = new Node(1);
+        var map = new ElementCollection { Elements = [node] };
+
+        Assert.Empty(map.Neighbours(node));
+    }
+
+    [Fact]
+    public void Neighbours_NodeMissingFromMap_ShouldBeIgnored()
+    {
+        var node1 = new Node(1);
+        var node3 = new Node(3);
+        var map = new ElementCollection { Elements = [node1, node3, new Way(1) { Nodes = [1, 2, 3] }] };
+
+        Assert.Empty(map.Neighbours(node1));
+    }
+
+    [Fact]
+    public void Neighbours_CalledAgain_ShouldUseCache()
+    {
+        var node1 = new Node(1);
+        var map = new ElementCollection { Elements = [node1, new Node(2), new Way(1) { Nodes = [1, 2] }] };
+
+        Assert.Same(map.Neighbours(node1), map.Neighbours(node1));
+    }
+
+    [Fact]
+    public void Neighbours_DifferentMaps_ShouldNotShareCache()
+    {
+        var node1 = new Node(1);
+        var node2 = new Node(2);
+        var node3 = new Node(3);
+        var map1 = new ElementCollection { Elements = [node1, node2, new Way(1) { Nodes = [1, 2] }] };
+        var map2 = new ElementCollection { Elements = [node1, node3, new Way(1) { Nodes = [1, 3] }] };
+
+        Assert.Equal([node2], map1.Neighbours(node1));
+        Assert.Equal([node3], map2.Neighbours(node1));
+    }
 }
