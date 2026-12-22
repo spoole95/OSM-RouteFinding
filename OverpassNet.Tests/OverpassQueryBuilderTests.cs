@@ -1,5 +1,6 @@
 ﻿using OverpassNet.Query;
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -19,7 +20,7 @@ public class OverpassQueryBuilderTests
             .Output()
             .BuildQuery();
 
-        Assert.Equal("[out:json];way[\"highway\"](52.463465, -0.962827, 52.499166, -0.887756);out body;>;out body;", query);
+        Assert.Equal("[out:json];way[\"highway\"](52.463465, -0.962827, 52.499166, -0.887756);out body qt;>;out body qt;", query);
     }
 
     [Fact]
@@ -43,8 +44,58 @@ public class OverpassQueryBuilderTests
                 $"way[\"waterway\"=\"canal\"](area.lei);" +
                 $">;" +
             $");" +
-            $"out body;";
+            $"out body qt;";
 
         Assert.Equal(expected, query);
+    }
+
+    [Fact]
+    public void AreaByName_ShouldFilterOnNameTag()
+    {
+        var query = new OverpassQueryBuilder().Area("The \"Old\" Town").BuildQuery();
+
+        Assert.Equal("""[out:json];area["name"="The \"Old\" Town"];""", query);
+    }
+
+    [Fact]
+    public void WithTag_EmptyValue_ShouldCloseFilter()
+    {
+        var query = new OverpassQueryBuilder().Way(1.5, 2.5, 3.5, 4.5).WithTag("name", "").BuildQuery();
+
+        Assert.Equal("""[out:json];way["name"~"^$"](1.5, 2.5, 3.5, 4.5);""", query);
+    }
+
+    [Fact]
+    public void WithTags_MultipleValues_ShouldMatchAnyValue()
+    {
+        var query = new OverpassQueryBuilder()
+            .Way(1.5, 2.5, 3.5, 4.5)
+            .WithTags(new Dictionary<string, List<string>>
+            {
+                ["highway"] = ["primary", "secondary"],
+                ["surface"] = ["asphalt"],
+                ["ref"] = ["A.1", "B 2"]
+            })
+            .BuildQuery();
+
+        Assert.Equal("""[out:json];way["highway"~"^(primary|secondary)$"]["surface"="asphalt"]["ref"~"^(A\\.1|B 2)$"](1.5, 2.5, 3.5, 4.5);""", query);
+    }
+
+    [Fact]
+    public void Way_DecimalCommaCulture_ShouldUseDecimalPoints()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+
+            var query = new OverpassQueryBuilder().Way(1.5, 2.5, 3.5, 4.5).BuildQuery();
+
+            Assert.Equal("[out:json];way(1.5, 2.5, 3.5, 4.5);", query);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
     }
 }

@@ -13,6 +13,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RouteFinding.WPF", "RouteFi
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RouteFinding.Tests", "RouteFinding.Tests\RouteFinding.Tests.csproj", "{CDF064BE-509B-437F-B9FB-E7CDEC08B3B8}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "OverpassServer", "OverpassServer", "{6B0B4B5C-2C57-4E0B-9B53-5D5A0F6B7E21}"
+	ProjectSection(SolutionItems) = preProject
+		OverpassServer\docker-compose.yml = OverpassServer\docker-compose.yml
+		OverpassServer\README.md = OverpassServer\README.md
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU

@@ -2,7 +2,9 @@
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 using OverpassNet.Entities;
-using System.Threading;
+using OverpassNet.Query;
+using System.Net;
+using System.Text.RegularExpressions;
 
 namespace OverpassNet;
 
@@ -10,11 +12,17 @@ namespace OverpassNet;
 public class OverpassClient
 {
     private readonly HttpClient _client;
+    private readonly OverpassClientOptions _options;
     private ILogger<OverpassClient> _logger;
 
-    public OverpassClient(HttpClient client)
+    public OverpassClient(HttpClient client, OverpassClientOptions? options = null)
     {
         _client = client;
+        _options = options ?? new OverpassClientOptions();
+        if (_options.Endpoints.Count == 0)
+        {
+            throw new ArgumentException("At least one endpoint is needed", nameof(options));
+        }
 
         var configureNamedOptions = new ConfigureNamedOptions<ConsoleLoggerOptions>(
             "",
@@ -34,38 +42,119 @@ public class OverpassClient
             .CreateLogger<OverpassClient>();
     }
 
+    /// <summary>
+    /// Run an Overpass QL query
+    /// </summary>
+    /// <param name="query">The query. [out:json] is added when missing, and replaces any other output format</param>
+    /// <param name="cancellationToken"></param>
+    /// <exception cref="OverpassException">The server rejected the query, or could not complete it</exception>
     public async Task<ElementCollection> Get(string query, CancellationToken cancellationToken = default)
     {
-        var retries = 0;
-        var maxRetries = 0;
-        var retryDelay = 1000;
+        query = QueryText.WithJsonOutput(query);
+        var retryDelay = _options.RetryDelay;
 
-        while (true)
+        for (var attempt = 0; ; attempt++)
         {
-            try
+            //The shortest time any of the servers asked us to wait
+            var serverDelay = TimeSpan.MaxValue;
+
+            for (var i = 0; i < _options.Endpoints.Count; i++)
             {
-                var result = await _client.PostAsync("https://www.overpass-api.de/api/interpreter", new StringContent(query), cancellationToken);
-
-                if (result.IsSuccessStatusCode)
+                var endpoint = _options.Endpoints[i];
+                var isLastServer = i == _options.Endpoints.Count - 1;
+                TimeSpan? retryAfter = null;
+                try
                 {
-                    return OsmSerializer.Deserialize(await result.Content.ReadAsStringAsync()) ?? new ElementCollection();
+                    using var response = await Send(endpoint, query, cancellationToken);
+                    retryAfter = GetRetryAfter(response);
+                    return ReadElements(await response.Content.ReadAsStringAsync(cancellationToken), response.StatusCode);
                 }
-                throw new IOException($"Error {result.StatusCode}: {await result.Content.ReadAsStringAsync()}");
-            }
-            catch (Exception e)
-            {
-                _logger.LogWarning(e, "Error fetching osm data");
-
-                retries++;
-                if (retries >= maxRetries)
+                catch (Exception e) when (IsTransient(e) && !(isLastServer && attempt >= _options.MaxRetries))
                 {
-                    throw;
+                    _logger.LogWarning(e, "Error fetching osm data from {Endpoint}, attempt {Attempt}", endpoint, attempt + 1);
                 }
-                await Task.Delay(retryDelay, cancellationToken);
+                catch (TaskCanceledException e) when (e.InnerException is TimeoutException && !isLastServer)
+                {
+                    //Another server may be quicker, but don't make a server repeat a query that is too slow for it
+                    _logger.LogWarning(e, "Timed out fetching osm data from {Endpoint}", endpoint);
+                }
 
-                retryDelay = retryDelay * 2;
+                var delay = retryAfter ?? TimeSpan.Zero;
+                serverDelay = delay < serverDelay ? delay : serverDelay;
             }
+
+            //Vary the delay so that clients which failed together don't all retry together
+            var backoff = retryDelay * (0.75 + Random.Shared.NextDouble() / 2);
+            await Task.Delay(serverDelay > backoff ? serverDelay : backoff, cancellationToken);
+            retryDelay *= 2;
         }
     }
+
+    private async Task<HttpResponseMessage> Send(Uri endpoint, string query, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = new StringContent(query) };
+        if (_client.DefaultRequestHeaders.UserAgent.Count == 0)
+        {
+            request.Headers.UserAgent.ParseAdd(_options.UserAgent);
+        }
+
+        return await _client.SendAsync(request, cancellationToken);
+    }
+
+    private static ElementCollection ReadElements(string body, HttpStatusCode statusCode)
+    {
+        if (statusCode != HttpStatusCode.OK)
+        {
+            var isBusy = statusCode is HttpStatusCode.TooManyRequests
+                or HttpStatusCode.BadGateway
+                or HttpStatusCode.ServiceUnavailable
+                or HttpStatusCode.GatewayTimeout;
+            throw new OverpassException($"Error {statusCode}: {GetErrorText(body)}", statusCode, isBusy);
+        }
+
+        if (!body.AsSpan().TrimStart().StartsWith("{"))
+        {
+            //If the database is unavailable, Overpass responds with an OK status and an html error page.
+            //Anything else is most likely the result in another format, which retrying won't change
+            var isErrorPage = body.Contains("<html", StringComparison.OrdinalIgnoreCase);
+            throw new OverpassException(isErrorPage
+                ? $"The server returned an error page: {GetErrorText(body)}"
+                : $"The server did not return json: {GetErrorText(body)}", statusCode, isErrorPage);
+        }
+
+        var elements = OsmSerializer.Deserialize(body) ?? new ElementCollection();
+
+        //Overpass sends the status before the query finishes, so timeouts and memory limits are only reported in the
+        //body, along with whatever partial data had been found
+        if (elements.Remark?.Contains("runtime error", StringComparison.OrdinalIgnoreCase) ?? false)
+        {
+            throw new OverpassException(elements.Remark, statusCode);
+        }
+
+        return elements;
+    }
+
+    /// <summary>
+    /// Get the error messages from an Overpass html error page, or the start of the body when there are none
+    /// </summary>
+    private static string GetErrorText(string body)
+    {
+        var errors = Regex.Matches(body, "<strong[^>]*>Error</strong>:(.*?)</p>", RegexOptions.Singleline)
+            .Select(x => WebUtility.HtmlDecode(x.Groups[1].Value).Trim())
+            .ToList();
+
+        const int maxLength = 500;
+        return errors.Count > 0 ? string.Join(' ', errors)
+            : body.Length > maxLength ? body[..maxLength] + "..."
+            : body;
+    }
+
+    private static bool IsTransient(Exception exception) =>
+        exception is HttpRequestException or OverpassException { IsTransient: true };
+
+    private static TimeSpan? GetRetryAfter(HttpResponseMessage response)
+    {
+        var header = response.Headers.RetryAfter;
+        return header?.Delta ?? header?.Date - DateTimeOffset.UtcNow;
+    }
 }
-;

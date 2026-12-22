@@ -16,7 +16,7 @@ public class ElementalQueryBuilder : OverpassQueryBuilder
     public OverpassQueryBuilder WithTag(string tagType)
     {
         //insert before the last element
-        QueryBlocks.Insert(QueryBlocks.Count - 1, $"[\"{tagType}\"]");
+        QueryBlocks.Insert(QueryBlocks.Count - 1, $"[\"{QueryText.Escape(tagType)}\"]");
         return this;
     }
 
@@ -25,11 +25,11 @@ public class ElementalQueryBuilder : OverpassQueryBuilder
         if (string.IsNullOrEmpty(value))
         {
             //Empty values are not possible by equality, using regular expression
-            QueryBlocks.Insert(QueryBlocks.Count - 1, $"[\"{tagType}\"~\"^$\"");
+            QueryBlocks.Insert(QueryBlocks.Count - 1, $"[\"{QueryText.Escape(tagType)}\"~\"^$\"]");
         }
         else
         {
-            QueryBlocks.Insert(QueryBlocks.Count - 1, $"[\"{tagType}\"=\"{value}\"]");
+            QueryBlocks.Insert(QueryBlocks.Count - 1, $"[\"{QueryText.Escape(tagType)}\"=\"{QueryText.Escape(value)}\"]");
         }
         return this;
     }
@@ -43,13 +43,22 @@ public class ElementalQueryBuilder : OverpassQueryBuilder
         return this;
     }
 
+    /// <summary>
+    /// Match elements that have every tag, with any one of the values listed for it
+    /// </summary>
     public OverpassQueryBuilder WithTags(Dictionary<string, List<string>> tags)
     {
         foreach (var tag in tags)
         {
-            foreach (var value in tag.Value)
+            if (tag.Value.Count == 1)
             {
-                WithTag(tag.Key, value);
+                WithTag(tag.Key, tag.Value[0]);
+            }
+            else if (tag.Value.Count > 1)
+            {
+                //Separate filters are combined with AND, so alternatives have to be a single regular expression
+                var pattern = $"^({string.Join('|', tag.Value.Select(QueryText.EscapeRegex))})$";
+                QueryBlocks.Insert(QueryBlocks.Count - 1, $"[\"{QueryText.Escape(tag.Key)}\"~\"{QueryText.Escape(pattern)}\"]");
             }
         }
         return this;

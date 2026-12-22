@@ -1,8 +1,10 @@
-﻿using OverpassNet.Entities;
+﻿using OverpassNet;
+using OverpassNet.Entities;
 using OverpassNet.Extensions;
 using OverpassNet.Query;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -34,6 +36,11 @@ public partial class MainWindow : Window
         //    .EndUnion()
         //    .Output()
         //    .GetAsync();
+        //Use the local server when it is running (see OverpassServer), otherwise the public one
+        var client = new OverpassClient(new HttpClient(), new OverpassClientOptions
+        {
+            Endpoints = [new Uri("http://127.0.0.1:12345/api/interpreter"), OverpassClientOptions.PublicServer]
+        });
         elements = await new OverpassQueryBuilder()
                 .Relation(8485220)
                 .ToArea(".lei")
@@ -43,7 +50,7 @@ public partial class MainWindow : Window
                 .RecurseDown()
                 .EndUnion()
                 .Output()
-                .GetAsync();
+                .GetAsync(client);
 
         timer.Tick += new EventHandler(timer_Tick);
         timer.Interval = TimeSpan.FromSeconds(1);
@@ -51,7 +58,7 @@ public partial class MainWindow : Window
         timer.Start();
     }
 
-    private void timer_Tick(object sender, EventArgs e)
+    private async void timer_Tick(object? sender, EventArgs e)
     {
         if (elements == null) return;
 
@@ -72,13 +79,16 @@ public partial class MainWindow : Window
         }
         else
         {
+            //Only find one route, and don't tick again while it is being found
+            timer.Stop();
 
             elements.Nodes.TryGetValue(7414203190, out var start); //Havest Road
                                                                    //var start = elements.Nodes.PickRandom().Value;
             var end = elements.Nodes.PickRandom().Value;
 
             //if (true) return; //TODO - remove this to run route finding
-            var route = RouteFinder.AStar(start, end, elements);
+            //This can take minutes, on the UI thread it would freeze the window before the map is painted
+            var route = await Task.Run(() => RouteFinder.AStar(start, end, elements));
 
             if (route != null)
             {
@@ -114,7 +124,6 @@ public partial class MainWindow : Window
                 }
                 RouteCanvas.RedrawVisual(visual);
             }
-            timer.Stop();
         }
     }
 
