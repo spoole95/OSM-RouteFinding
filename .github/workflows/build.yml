@@ -1,0 +1,67 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only the latest changes to a pull request need checking
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  packages:
+    name: Test and pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      # Tests in the Integration category need an Overpass server
+      - name: Test OverpassNet
+        run: dotnet test OverpassNet.Tests --configuration Release --filter "Category!=Integration"
+
+      - name: Test OverpassNet.Routing
+        run: dotnet test OverpassNet.Routing.Tests --configuration Release
+
+      # These are for trying out, nothing is published. The suffix stops them being mistaken for a release
+      - name: Pack
+        run: |
+          dotnet pack OverpassNet --configuration Release --output packages --version-suffix ci.${{ github.run_number }}
+          dotnet pack OverpassNet.Routing --configuration Release --output packages --version-suffix ci.${{ github.run_number }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: packages/*.nupkg
+          if-no-files-found: error
+          retention-days: 14
+
+  demo:
+    name: Build demo
+    # WPF only builds on Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - run: dotnet build RouteFinding.WPF --configuration Release
