@@ -93,6 +93,7 @@ public class OverpassQueryBuilderTests
         { "if(1){ out count; }else{ >; };", x => x.If("1", then => then.OutputCount(), otherwise => otherwise.Members()) },
         { "complete(5){ >; };", x => x.RepeatUntilComplete(each => each.Members(), 5) },
         { """make a "b c"=count(ways),::id=1;""", x => x.Make("a", ("b c", "count(ways)"), ("::id", "1")) },
+        { "convert a ::=::;", x => x.Convert("a", ("::", "::")) },
         { """convert a "b"=id();""", x => x.Convert("a", ("b", "id()")) },
         { ".a out meta geom(1.5,-2.5,3.5,4.5) asc 5;", x => x.Output(OutputDetail.Metadata, OutputGeometry.Full, OutputOrder.Id, 5, Box, "a") },
         { "out ids center qt;", x => x.Output(OutputDetail.Ids, OutputGeometry.Center) },
@@ -161,6 +162,9 @@ public class OverpassQueryBuilderTests
         x => x.Nodes(node => node.WithId()),
         x => x.Nodes(node => node.InPolygon(new(1, 2), new(3, 4))),
         x => x.Union(any => { }),
+        x => x.Make("a b=1;out;make c", ("d", "1")),
+        x => x.Convert("a;", ("d", "1")),
+        x => x.Make("a", ("::id=1;out;make b ::id", "1")),
         x => x.Output(within: Box),
         x => x.Output(limit: 0),
         x => x.WithTimeout(TimeSpan.Zero)

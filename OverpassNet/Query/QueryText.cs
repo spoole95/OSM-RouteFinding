@@ -42,14 +42,34 @@ internal static class QueryText
         {
             return "";
         }
-        if (!ValidSetName.IsMatch(name))
-        {
-            throw new ArgumentException($"\"{name}\" is not a valid set name. Use letters, numbers and underscores, starting with a letter", nameof(name));
-        }
-        return "." + name;
+        return "." + Name(name);
     }
 
-    private static readonly Regex ValidSetName = new(@"\A[A-Za-z_][A-Za-z0-9_]*\z");
+    /// <summary>
+    /// Check a name that can't be quoted, so it can't add anything else to the query
+    /// </summary>
+    public static string Name(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (!ValidName.IsMatch(name))
+        {
+            throw new ArgumentException($"\"{name}\" is not a valid name. Use letters, numbers and underscores, starting with a letter", nameof(name));
+        }
+        return name;
+    }
+
+    /// <summary>
+    /// Quote a tag to set on a created element, except for the special ones that Overpass only recognises without quotes
+    /// </summary>
+    public static string CreatedTag(string tag) => tag switch
+    {
+        "::id" or "::geom" or "::" => tag,
+        _ when tag.StartsWith("::", StringComparison.Ordinal) =>
+            throw new ArgumentException($"\"{tag}\" is not a special tag. Use ::id, ::geom, or :: for every tag", nameof(tag)),
+        _ => Quote(tag)
+    };
+
+    private static readonly Regex ValidName = new(@"\A[A-Za-z_][A-Za-z0-9_]*\z");
     private static readonly Regex LeadingComments = new(@"\A(?>\s+|//[^\n]*|/\*.*?\*/)*", RegexOptions.Singleline);
     private static readonly Regex Settings = new(@"\G(?>\s*\[[^\]]*\])+");
     private static readonly Regex OutputSetting = new(@"\[\s*out\s*:[^\]]*\]");

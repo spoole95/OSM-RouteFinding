@@ -272,7 +272,7 @@ public class OverpassQueryBuilder
     /// Read it from <see cref="ElementCollection.Derived"/>. <c>make total length=sum(length())</c>
     /// </summary>
     /// <example><code>.Make("total", ("roads", "count(ways)"), ("metres", "sum(length())"))</code></example>
-    /// <param name="type">Name for the type of element</param>
+    /// <param name="type">Name for the type of element, using letters, numbers and underscores</param>
     /// <param name="values">Tag to put each value in, and an Overpass evaluator that is sent as it is</param>
     public OverpassQueryBuilder Make(string type, params (string Tag, string Expression)[] values) => AddStep($"make {Values(type, values)};");
 
@@ -281,10 +281,10 @@ public class OverpassQueryBuilder
     /// Read them from <see cref="ElementCollection.Derived"/>. <c>convert road name=t["name"]</c>
     /// </summary>
     /// <remarks>
-    /// Tags starting with <c>::</c> are special: <c>::id</c> sets the id, and <c>::geom</c> the geometry.
+    /// Tags starting with <c>::</c> are special: <c>::id</c> sets the id, <c>::geom</c> the geometry, and <c>::</c> every tag (<c>("::", "::")</c> copies them all).
     /// </remarks>
     /// <example><code>.Convert("road", ("::id", "id()"), ("name", "t[\"name\"]"), ("metres", "length()"))</code></example>
-    /// <param name="type">Name for the type of element</param>
+    /// <param name="type">Name for the type of element, using letters, numbers and underscores</param>
     /// <param name="values">Tag to put each value in, and an Overpass evaluator that is sent as it is</param>
     public OverpassQueryBuilder Convert(string type, params (string Tag, string Expression)[] values) => AddStep($"convert {Values(type, values)};");
 
@@ -408,7 +408,7 @@ public class OverpassQueryBuilder
         {
             throw new ArgumentException("At least one value is needed", nameof(values));
         }
-        return $"{type} {string.Join(',', values.Select(x => $"{(x.Tag.StartsWith("::", StringComparison.Ordinal) ? x.Tag : Quote(x.Tag))}={x.Expression}"))}";
+        return $"{Name(type)} {string.Join(',', values.Select(x => $"{CreatedTag(x.Tag)}={x.Expression}"))}";
     }
 
     private static string From(string? set) => set == null ? "" : SetName(set) + " ";

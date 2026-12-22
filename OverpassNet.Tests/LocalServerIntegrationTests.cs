@@ -163,6 +163,18 @@ public class LocalServerIntegrationTests
     }
 
     [Fact]
+    public async Task Convert_CanCopyEveryTag()
+    {
+        var result = await _client.GetAsync(new OverpassQueryBuilder()
+            .Ways(way => way.WithTag("highway", "primary").InBox(MarketHarborough))
+            .Convert("road", ("::", "::"))
+            .Output());
+
+        Assert.NotEmpty(result.Derived);
+        Assert.All(result.Derived, road => Assert.Equal("primary", road.Tags!["highway"]));
+    }
+
+    [Fact]
     public async Task Blocks_RunTheirSteps()
     {
         var result = await _client.GetAsync(new OverpassQueryBuilder()
