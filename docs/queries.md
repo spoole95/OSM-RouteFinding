@@ -373,8 +373,12 @@ var names = await client.GetAsync(new OverpassQueryBuilder()
 var result = await client.GetAsync("node(25626681); out;");
 ```
 
-> **Never put text from your users in a raw query.** It is sent as it is, so they could change what the query does. The
-> other methods are safe, as they escape text for you.
+> **Never put text from your users in a raw query**, even with `$"..."`. It is sent as it is, so they could change what the
+> query does. The other methods are safe, as they escape text for you.
+>
+> Raw queries aren't checked before they are sent. Overpass can only read data, so a bad one can't change the map. The
+> server rejects mistakes with an `OverpassException`, but a very large query can still slow it down, or get your app
+> blocked by a public server.
 
 Results are always JSON, as that is all the client reads, so any `[out:...]` setting is replaced. The `diff` and `adiff`
 settings are not supported, nor are overpass turbo shortcuts such as `{{bbox}}`.

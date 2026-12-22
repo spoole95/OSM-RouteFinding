@@ -337,9 +337,10 @@ public class OverpassQueryBuilder
     #endregion
 
     /// <summary>
-    /// Add a statement written in Overpass QL, including its semicolon, for anything without a method of its own
+    /// Add a statement written in Overpass QL, including its semicolon, for anything without a method of its own.
+    /// <b>Never include text from users, even with $"...".</b> It is sent as it is, so they could change the query.
+    /// The other methods are safe
     /// </summary>
-    /// <remarks><b>Never include text from users.</b> It is sent as it is, so they could change the query. The other methods are safe</remarks>
     public OverpassQueryBuilder Raw(string statement)
     {
         //It may include its own output or results, there is no way to tell without understanding it

@@ -38,7 +38,8 @@ public class OverpassClient
         GetAsync(query.Build(), cancellationToken);
 
     /// <summary>
-    /// Run a query written in Overpass QL. <b>Never include text from users in it</b>, as they could change the query.
+    /// Run a query written in Overpass QL.
+    /// <b>Never include text from users, even with $"...".</b> It is sent as it is, so they could change the query.
     /// Prefer <see cref="GetAsync(OverpassQueryBuilder, CancellationToken)"/>, which is safe
     /// </summary>
     /// <param name="query">The query. [out:json] is added when missing, and replaces any other output format</param>

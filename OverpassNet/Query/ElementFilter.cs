@@ -309,9 +309,10 @@ public class ElementFilter
     #endregion
 
     /// <summary>
-    /// Add a filter written in Overpass QL, including its brackets, for anything without a method of its own
+    /// Add a filter written in Overpass QL, including its brackets, for anything without a method of its own.
+    /// <b>Never include text from users, even with $"...".</b> It is sent as it is, so they could change the query.
+    /// The other methods are safe
     /// </summary>
-    /// <remarks><b>Never include text from users.</b> It is sent as it is, so they could change the query. The other methods are safe</remarks>
     /// <example><code>way.Raw("(if:count_tags() > 5)")</code></example>
     public ElementFilter Raw(string filter) => Add(filter);
 

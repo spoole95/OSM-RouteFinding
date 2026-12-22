@@ -40,7 +40,7 @@ Every result has the licence details of its data in `Copyright`, `Attribution` a
 - Text and values are escaped, so they are safe to use in every method that isn't raw.
 - Anything C# can do just as well with the results, such as loops and grouping, is left to C#.
 - Raw Overpass is always there for people who want it, or know it better: `Raw(...)` in a query, or
-  `client.GetAsync("node(25626681);out;")`. Never put text from users in these, as it is sent as it is.
+  `client.GetAsync("node(25626681);out;")`. **Never put text from users in these**, as it is sent as it is.
 - This package only gets data, with general lookups to read it. Anything for finding routes is in `OverpassNet.Routing`.
 
 ## Licence
