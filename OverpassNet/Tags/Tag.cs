@@ -14,5 +14,17 @@ public readonly record struct Tag(string Key, string Value)
     /// <example><code>way.WithTag(Highway.Primary | Highway.Secondary)</code></example>
     public static TagSet operator |(Tag left, Tag right) => new([left, right]);
 
+    /// <summary>
+    /// Everything except this tag, to take it out of a set with <c>&amp;</c>
+    /// </summary>
+    /// <example><code>way.WithTag(Highway.Paths &amp; ~Highway.Steps)</code></example>
+    public static TagExclusion operator ~(Tag tag) => new(tag);
+
+    /// <summary>
+    /// Not supported, this only exists to explain why
+    /// </summary>
+    [Obsolete(TagSet.AndMessage, error: true)]
+    public static TagSet operator &(Tag left, Tag right) => throw new NotSupportedException(TagSet.AndMessage);
+
     public override string ToString() => $"{Key}={Value}";
 }

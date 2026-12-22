@@ -121,6 +121,36 @@ var query = new OverpassQueryBuilder()
     .Output();
 ```
 
+To leave some out of a group, use `& ~`, the same as with C# flags. Or chain `WithoutTag`, which finds the same elements:
+
+```csharp
+var query = new OverpassQueryBuilder()
+    .Ways(way => way.WithTag(Highway.Paths & ~Highway.Steps).InBox(box))
+    .Output();
+
+var sameQuery = new OverpassQueryBuilder()
+    .Ways(way => way.WithTag(Highway.Paths).WithoutTag(Highway.Steps).InBox(box))
+    .Output();
+```
+
+**`&` only works with `~`.** An element has one value for each key, so nothing is both `Highway.Primary` and
+`Highway.Secondary`. With flags, `&` between any two different tags would also leave nothing, even
+`Highway.Residential & Surface.Asphalt`, which looks like it should find asphalt streets. It doesn't compile, so that it
+can't quietly find nothing. To match two different tags, chain them:
+
+```csharp
+var query = new OverpassQueryBuilder()
+    .Ways(way => way.WithTag(Highway.Residential).WithTag(Surface.Asphalt).InBox(box))
+    .Output();
+```
+
+| To match | Use |
+|---|---|
+| Either tag | `WithTag(a \| b)` |
+| Both tags | `WithTag(a).WithTag(b)` |
+| A group, without some of it | `WithTag(group & ~a)` or `WithTag(group).WithoutTag(a)` |
+| Anything without a tag | `WithoutTag(a)` |
+
 For anything else, use text. These are the same:
 
 ```csharp

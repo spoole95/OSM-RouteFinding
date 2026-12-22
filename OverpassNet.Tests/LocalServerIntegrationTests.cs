@@ -1,5 +1,6 @@
 using OverpassNet.Entities;
 using OverpassNet.Query;
+using OverpassNet.Tags;
 
 namespace OverpassNet.Tests;
 
@@ -97,6 +98,16 @@ public class LocalServerIntegrationTests
             .Output(OutputDetail.Tags));
 
         Assert.Equal(all.Ways.Values.Where(x => x.Tags!["highway"] != "footway").Select(x => x.Id).Order(), some.Ways.Values.Select(x => x.Id).Order());
+    }
+
+    [Fact]
+    public async Task AndNot_FindsTheSameAsWithoutTag()
+    {
+        var operators = await _client.GetAsync(new OverpassQueryBuilder().Ways(way => way.WithTag(Highway.Paths & ~Highway.Steps).InBox(MarketHarborough)).Output());
+        var chained = await _client.GetAsync(new OverpassQueryBuilder().Ways(way => way.WithTag(Highway.Paths).WithoutTag(Highway.Steps).InBox(MarketHarborough)).Output());
+
+        Assert.NotEmpty(operators.Ways);
+        Assert.Equal(chained.Ways.Keys.Order(), operators.Ways.Keys.Order());
     }
 
     [Fact]

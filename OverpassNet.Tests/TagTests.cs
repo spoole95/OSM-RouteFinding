@@ -40,6 +40,9 @@ public class TagTests
         { """["highway"~"^(primary|secondary|tertiary)$"]""", x => x.WithTag(Highway.Primary | Highway.Secondary | Highway.Tertiary) },
         { """["highway"~"^(footway|path|cycleway|bridleway|steps|corridor|via_ferrata|pedestrian)$"]""", x => x.WithTag(Highway.Paths | Highway.Pedestrian) },
         { """["access"!~"^(private|no)$"]""", x => x.WithoutTag(Access.Private | Access.No) },
+        { """["highway"~"^(footway|path|cycleway|bridleway|corridor|via_ferrata)$"]""", x => x.WithTag(Highway.Paths & ~Highway.Steps) },
+        { """["highway"~"^(footway|path|cycleway|bridleway)$"]""", x => x.WithTag(Highway.Paths & ~(Highway.Steps | Highway.Corridor | Highway.ViaFerrata)) },
+        { """["highway"!~"^(trunk_link|primary_link|secondary_link|tertiary_link)$"]""", x => x.WithoutTag(Highway.LinkRoads & ~Highway.MotorwayLink) },
         { """["highway"]""", x => x.WithTag(Highway.Key) },
         { """["access"!="private"]""", x => x.WithoutTag(Access.Private) },
         { """["access"!~"^(private|no)$"]""", x => x.WithoutTag(Access.Private, Access.No) },
@@ -80,6 +83,16 @@ public class TagTests
     }
 
     [Fact]
+    public void AndNot_ShouldTakeTagsOut()
+    {
+        Assert.Equal(Highway.LinkRoads, Highway.ForCars & ~Highway.Roads & ~(Highway.LivingStreet | Highway.Service));
+        Assert.Equal(Highway.Paths & ~Highway.Steps, ~Highway.Steps & Highway.Paths);
+        Assert.Equal(Highway.Paths, Highway.Paths & ~Highway.Motorway);
+        Assert.Equal([Highway.Track, Highway.Path], Highway.Track | (Highway.Path | Highway.Steps) & ~Highway.Steps);
+        Assert.Empty(Highway.Steps & ~Highway.Steps);
+    }
+
+    [Fact]
     public void HasTag_ShouldCheckKeyAndValue()
     {
         var way = new Way(1) { Tags = new Dictionary<string, string> { ["highway"] = "footway" } };
@@ -90,6 +103,7 @@ public class TagTests
         Assert.True(way.HasTag(Highway.Paths));
         Assert.True(way.HasTag(Highway.Primary | Highway.Footway));
         Assert.True(way.HasTag(Railway.Rail | Highway.Footway));
+        Assert.False(way.HasTag(Highway.Paths & ~Highway.Footway));
         Assert.False(way.HasTag("surface"));
         Assert.False(way.HasTag(Highway.Primary));
         Assert.False(way.HasTag(Railway.Rail));
