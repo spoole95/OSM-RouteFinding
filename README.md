@@ -1,5 +1,7 @@
 # OSM-RouteFinding
 
+[![Build](https://github.com/spoole95/OSM-RouteFinding/actions/workflows/build.yml/badge.svg)](https://github.com/spoole95/OSM-RouteFinding/actions/workflows/build.yml)
+
 Query OpenStreetMap data and find routes over it in .NET, designed to work on large (county sized) areas.
 
 | Project | |
@@ -15,7 +17,8 @@ See the **[guide to writing queries](docs/queries.md)** and **[example queries](
 
 ## Tests
 
-`dotnet test --filter "Category!=Integration"` runs the tests that don't need a server.
+`dotnet test --filter "Category!=Integration"` runs the tests that don't need a server. GitHub runs
+these for every pull request, on .NET 8 and .NET 10.
 
 ## Licence
 
