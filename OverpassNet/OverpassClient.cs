@@ -57,6 +57,8 @@ public class OverpassClient
 
             for (var i = 0; i < _options.Endpoints.Count; i++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 var endpoint = _options.Endpoints[i];
                 var isLastServer = i == _options.Endpoints.Count - 1;
                 TimeSpan? retryAfter = null;

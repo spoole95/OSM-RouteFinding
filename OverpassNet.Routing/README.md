@@ -26,6 +26,8 @@ var mainRoads = await RoadNetwork.LoadAsync(client, way => way
 Routes are the shortest distance along the ways in the map. One-way streets, access restrictions, speeds and turns are
 not taken into account yet, so don't use them for navigation.
 
+Works with .NET 8 and later.
+
 ## Licence
 
 The code is MIT licensed. **Map data is not:** it is © OpenStreetMap contributors, under the

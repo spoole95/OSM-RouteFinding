@@ -228,6 +228,23 @@ public class OverpassClientTests
 
         Assert.Single(server.Addresses);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CreateClient(server).GetAsync(query, new CancellationToken(true)));
+        Assert.Single(server.Addresses);
+    }
+
+    [Fact]
+    public async Task Get_CancelledAfterFailure_DoesNotTryNextServer()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var server = new FakeServer(_ =>
+        {
+            cancellation.Cancel();
+            return Respond(HttpStatusCode.BadGateway, "busy");
+        });
+        var client = new OverpassClient(new HttpClient(server), new OverpassClientOptions { Endpoints = [new Uri("http://first/"), new Uri("http://second/")] });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync("query", cancellation.Token));
+
+        Assert.Single(server.Addresses);
     }
 
     [Fact]

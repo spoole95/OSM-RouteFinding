@@ -45,6 +45,8 @@ Every result has the licence details of its data in `Copyright`, `Attribution` a
   `client.GetAsync("node(25626681);out;")`. **Never put text from users in these**, as it is sent as it is.
 - This package only gets data, with general lookups to read it. Anything for finding routes is in `OverpassNet.Routing`.
 
+Works with .NET 8 and later.
+
 ## Licence
 
 The code is MIT licensed. **Map data is not:** it is © OpenStreetMap contributors, under the
