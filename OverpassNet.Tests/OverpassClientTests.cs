@@ -117,14 +117,32 @@ public class OverpassClientTests
         Assert.Equal(3, server.UserAgents.Count);
     }
 
+    [Theory]
+    [InlineData("node(1);out;", "[out:json];node(1);out;")]
+    [InlineData("[out:json];node(1);out;", "[out:json];node(1);out;")]
+    [InlineData("[timeout:60];node(1);out;", "[out:json][timeout:60];node(1);out;")]
+    [InlineData("[out:xml];node(1);out;", "[out:json];node(1);out;")]
+    [InlineData("[timeout:60]\n[ out : csv(::id, name; true) ];node(1);out;", "[timeout:60]\n[out:json];node(1);out;")]
+    [InlineData("// a [comment]\n/* another */ node(1);out;", "// a [comment]\n/* another */ [out:json];node(1);out;")]
+    [InlineData("way[\"note\"=\"[out:xml]\"];out;", "[out:json];way[\"note\"=\"[out:xml]\"];out;")]
+    [InlineData("<osm-script output=\"json\"/>", "<osm-script output=\"json\"/>")]
+    public async Task Get_AlwaysAsksForJson(string query, string expected)
+    {
+        var server = new FakeServer(_ => Respond(HttpStatusCode.OK, OneNode));
+
+        await CreateClient(server).Get(query);
+
+        Assert.Equal([expected], server.Queries);
+    }
+
     [Fact]
     public async Task Get_XmlResult_ThrowsWithoutRetry()
     {
         var server = new FakeServer(_ => Respond(HttpStatusCode.OK, """<?xml version="1.0"?><osm version="0.6"></osm>"""));
 
-        var exception = await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server).Get("node(1);out;"));
+        var exception = await Assert.ThrowsAsync<OverpassException>(() => CreateClient(server).Get("<osm-script/>"));
 
-        Assert.Contains("[out:json]", exception.Message);
+        Assert.Contains("did not return json", exception.Message);
         Assert.Single(server.UserAgents);
     }
 
@@ -230,12 +248,14 @@ public class OverpassClientTests
     {
         public List<string> UserAgents { get; } = [];
         public List<string> Addresses { get; } = [];
+        public List<string> Queries { get; } = [];
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             UserAgents.Add(request.Headers.UserAgent.ToString());
             Addresses.Add(request.RequestUri!.ToString());
-            return Task.FromResult(respond(UserAgents.Count));
+            Queries.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+            return respond(UserAgents.Count);
         }
     }
 }

@@ -54,6 +54,18 @@ public class LocalServerIntegrationTests
         Assert.NotEmpty(result.Ways);
     }
 
+    [Theory]
+    [InlineData("node(25626681);out;")]
+    [InlineData("[timeout:20];node(25626681);out;")]
+    [InlineData("[out:csv(::id; true)][timeout:20];node(25626681);out;")]
+    [InlineData("// Market Harborough\nnode(25626681);out;")]
+    public async Task HandWrittenQuery_ReturnsElements(string query)
+    {
+        var result = await _client.Get(query);
+
+        Assert.Single(result.Elements!);
+    }
+
     [Fact]
     public async Task WithTag_EmptyValue_IsAccepted()
     {

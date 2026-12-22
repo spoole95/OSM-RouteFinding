@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 using OverpassNet.Entities;
+using OverpassNet.Query;
 using System.Net;
 using System.Text.RegularExpressions;
 
@@ -44,9 +45,12 @@ public class OverpassClient
     /// <summary>
     /// Run an Overpass QL query
     /// </summary>
+    /// <param name="query">The query. [out:json] is added when missing, and replaces any other output format</param>
+    /// <param name="cancellationToken"></param>
     /// <exception cref="OverpassException">The server rejected the query, or could not complete it</exception>
     public async Task<ElementCollection> Get(string query, CancellationToken cancellationToken = default)
     {
+        query = QueryText.WithJsonOutput(query);
         var retryDelay = _options.RetryDelay;
 
         for (var attempt = 0; ; attempt++)
@@ -115,7 +119,7 @@ public class OverpassClient
             var isErrorPage = body.Contains("<html", StringComparison.OrdinalIgnoreCase);
             throw new OverpassException(isErrorPage
                 ? $"The server returned an error page: {GetErrorText(body)}"
-                : $"The server did not return json, the query needs to start with [out:json]: {GetErrorText(body)}", statusCode, isErrorPage);
+                : $"The server did not return json: {GetErrorText(body)}", statusCode, isErrorPage);
         }
 
         var elements = OsmSerializer.Deserialize(body) ?? new ElementCollection();
