@@ -26,6 +26,8 @@ foreach (var road in result.Ways.Values)
 
 **[Guide to writing queries](https://github.com/spoole95/OSM-RouteFinding/blob/master/docs/queries.md)**: every method, with examples.
 
+**[Example queries](https://github.com/spoole95/OSM-RouteFinding/blob/master/docs/examples.md)** to copy, such as cafes nearby, EV charging points or the outline of a county.
+
 Busy servers are retried with increasing delays. Pass an `ILogger<OverpassClient>` to see when that happens. Nothing is
 written to disk, and no internet access is needed when you use your own server.
 

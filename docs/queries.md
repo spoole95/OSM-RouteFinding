@@ -3,6 +3,8 @@
 How to ask for OpenStreetMap data with `OverpassQueryBuilder`. You only need C#, not the Overpass query language. If you
 already know that language, see [for Overpass users](#for-overpass-users).
 
+Looking for something to copy? See the [example queries](examples.md).
+
 - [Quick start](#quick-start)
 - [How a query works](#how-a-query-works)
 - [Select elements](#select-elements)
