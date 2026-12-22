@@ -26,6 +26,7 @@ The examples use these:
 using OverpassNet;
 using OverpassNet.Entities;
 using OverpassNet.Query;
+using OverpassNet.Tags;
 
 var client = new OverpassClient(new HttpClient());
 var box = new BoundingBox(South: 52.47, West: -0.93, North: 52.485, East: -0.91);
@@ -37,7 +38,7 @@ Find the pubs in a town:
 
 ```csharp
 var result = await client.GetAsync(new OverpassQueryBuilder()
-    .Nodes(node => node.WithTag("amenity", "pub").InBox(box))
+    .Nodes(node => node.WithTag(Amenity.Pub).InBox(box))
     .Output());
 
 foreach (var pub in result.Nodes.Values)
@@ -66,7 +67,7 @@ To keep results for later, give them a name with `into`. This stores them in a *
 
 ```csharp
 var query = new OverpassQueryBuilder()
-    .Nodes(node => node.WithTag("amenity", "pub").InBox(box), into: "pubs")
+    .Nodes(node => node.WithTag(Amenity.Pub).InBox(box), into: "pubs")
     .Ways(way => way.WithTag("highway").AroundSet(50, "pubs"))
     .Output();
 ```
@@ -91,13 +92,51 @@ the whole planet and will probably time out.
 
 ## Filter by tag
 
+Common tags are ready to use, with suggestions as you type:
+
+| Class | For |
+|---|---|
+| `Highway` | Roads, paths and things found along them |
+| `Amenity` | Useful places and facilities |
+| `Shop` | Places that sell goods or services |
+| `Tourism` | Places to visit and stay |
+| `Leisure` | Places for sport and free time |
+| `Natural` | Natural land and water features |
+| `Waterway` | Flowing water, and things found along it |
+| `Railway` | Railway lines, and things found along them |
+| `PublicTransport` | Public transport stops, for any type of vehicle |
+| `Building` | Types of building. Most only have the value yes |
+| `Landuse` | What land is used for |
+| `Barriers` | Things that block or control a way through |
+| `Historic` | Places of historic interest |
+| `Surface` | What a road, path or area is made of |
+| `Access` | Who can use something. Kinds of transport also have their own tags, such as foot, bicycle and motor_vehicle |
+
+Use `|` for any of several tags. `Highway` also has groups you can use the same way: `Roads`, `LinkRoads`, `ForCars`, `Paths`
+and `SpecialRoads`.
+
+```csharp
+var query = new OverpassQueryBuilder()
+    .Ways(way => way.WithTag(Highway.Paths | Highway.Pedestrian).WithoutTag(Surface.Mud | Surface.Grass).InBox(box))
+    .Output();
+```
+
+For anything else, use text. These are the same:
+
+```csharp
+var query = new OverpassQueryBuilder()
+    .AllTypes(place => place.WithTag("amenity", "dojo").InBox(box))
+    .Union(other => other.AllTypes(place => place.WithTag(new Tag("amenity", "dojo")).InBox(box)))
+    .Output();
+```
+
 | Method | Matches elements |
 |---|---|
-| `WithTag("name")` | With the tag, whatever its value |
-| `WithTag("highway", "primary")` | With this value |
-| `WithTag("highway", "primary", "secondary")` | With any of these values |
+| `WithTag("name")`, `WithTag(Highway.Key)` | With the tag, whatever its value |
+| `WithTag(Highway.Primary)` | With this value. The same as `WithTag("highway", "primary")` |
+| `WithTag(Highway.Primary \| Highway.Secondary)` | With either. They need the same key, otherwise use [`Union`](#combine-results) |
 | `WithoutTag("name")` | Without the tag |
-| `WithoutTag("access", "private")` | Without this value, **including those without the tag** |
+| `WithoutTag(Access.Private)` | Without this value, **including those without the tag** |
 | `WithTagMatching("name", "^North")` | With a value matching a pattern |
 | `WithoutTagMatching("name", "^North")` | Without a value matching a pattern |
 | `WithAnyTagMatching("^name", "Leicester")` | With any key and value matching patterns |
@@ -107,8 +146,8 @@ Keys and values are case sensitive. The `Matching` methods can ignore case:
 ```csharp
 var query = new OverpassQueryBuilder()
     .Ways(way => way
-        .WithTag("highway", "primary", "residential")
-        .WithoutTag("access", "private")
+        .WithTag(Highway.Primary | Highway.Residential)
+        .WithoutTag(Access.Private)
         .WithTagMatching("name", "road$", ignoreCase: true)
         .InBox(box))
     .Output();
@@ -139,7 +178,7 @@ If you know the id of the boundary, use it. It is the number in its openstreetma
 
 ```csharp
 var query = new OverpassQueryBuilder()
-    .Ways(way => way.WithTag("waterway", "canal").InAreaOfRelation(8485220))
+    .Ways(way => way.WithTag(Waterway.Canal).InAreaOfRelation(8485220))
     .Output();
 ```
 
@@ -148,7 +187,7 @@ Otherwise find it by name. Places can share a name, and every match is used, so 
 ```csharp
 var query = new OverpassQueryBuilder()
     .Areas(area => area.WithTag("name", "City of Leicester").WithTag("boundary", "administrative"), into: "city")
-    .Nodes(node => node.WithTag("amenity", "library").InArea("city"))
+    .Nodes(node => node.WithTag(Amenity.Library).InArea("city"))
     .Output();
 ```
 
@@ -222,8 +261,8 @@ If you only want to draw the ways, [full geometry](#choose-what-is-returned) is 
 
 ```csharp
 var foodOrBeds = new OverpassQueryBuilder()
-    .AllTypes(place => place.WithTag("amenity", "restaurant", "cafe").InBox(box))
-    .Union(other => other.AllTypes(place => place.WithTag("tourism", "hotel").InBox(box)))
+    .AllTypes(place => place.WithTag(Amenity.Restaurant | Amenity.Cafe).InBox(box))
+    .Union(other => other.AllTypes(place => place.WithTag(Tourism.Hotel).InBox(box)))
     .Output();
 
 var roadsAwayFromTheStation = new OverpassQueryBuilder()
@@ -262,7 +301,7 @@ Put a marker on every place to eat:
 
 ```csharp
 var result = await client.GetAsync(new OverpassQueryBuilder()
-    .AllTypes(place => place.WithTag("amenity", "restaurant").InBox(box))
+    .AllTypes(place => place.WithTag(Amenity.Restaurant).InBox(box))
     .Output(OutputDetail.Tags, OutputGeometry.Center));
 
 foreach (var place in result.Elements!)
@@ -302,11 +341,23 @@ Console.WriteLine($"{result.Counts.Single().Ways} roads, {result.TotalLengths.Si
 
 The lookups are worked out the first time you use them, then kept.
 
+Check the tags of an element with `HasTag`, or read any of them from `Tags`:
+
+```csharp
+var result = await client.GetAsync(new OverpassQueryBuilder()
+    .Ways(way => way.WithTag(Highway.Key).InBox(box))
+    .Output(OutputDetail.Tags));
+
+var paths = result.Ways.Values.Count(way => way.HasTag(Highway.Paths));
+var lit = result.Ways.Values.Count(way => way.HasTag(new Tag("lit", "yes")));
+Console.WriteLine($"{paths} paths, {lit} ways with lights");
+```
+
 Get the positions along each road, using the lookup by id:
 
 ```csharp
 var result = await client.GetAsync(new OverpassQueryBuilder()
-    .Ways(way => way.WithTag("highway", "primary").InBox(box))
+    .Ways(way => way.WithTag(Highway.Primary).InBox(box))
     .IncludeMembers()
     .Output());
 
@@ -367,7 +418,7 @@ var query = new OverpassQueryBuilder()
 
 //A step. The elements it creates are in Derived
 var names = await client.GetAsync(new OverpassQueryBuilder()
-    .Ways(way => way.WithTag("highway", "primary").InBox(box))
+    .Ways(way => way.WithTag(Highway.Primary).InBox(box))
     .Raw("convert road name=t[\"name\"], metres=length();")
     .Output());
 
@@ -398,10 +449,10 @@ What each method creates. `query.Build()` shows the whole query.
 | `Areas(filter)` | `area` |
 | `AreasAt(lat, lon)` | `is_in(lat,lon)` |
 | `WithTag("name")` | `["name"]` |
-| `WithTag("highway", "primary")` | `["highway"="primary"]` |
-| `WithTag("highway", "primary", "secondary")` | `["highway"~"^(primary\|secondary)$"]` |
+| `WithTag(Highway.Primary)` | `["highway"="primary"]` |
+| `WithTag(Highway.Primary \| Highway.Secondary)` | `["highway"~"^(primary\|secondary)$"]` |
 | `WithoutTag("name")` | `[!"name"]` |
-| `WithoutTag("access", "private")` | `["access"!="private"]` |
+| `WithoutTag(Access.Private)` | `["access"!="private"]` |
 | `WithTagMatching("name", "^North")` | `["name"~"^North"]` |
 | `WithoutTagMatching("name", "^North")` | `["name"!~"^North"]` |
 | `WithAnyTagMatching("^name", "Leicester")` | `[~"^name"~"Leicester"]` |

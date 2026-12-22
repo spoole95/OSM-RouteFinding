@@ -19,7 +19,7 @@ of any `OverpassNet` query with `new RoadNetwork(result)`:
 
 ```csharp
 var mainRoads = await RoadNetwork.LoadAsync(client, way => way
-    .WithTag("highway", "primary", "secondary")
+    .WithTag(Highway.Primary | Highway.Secondary)
     .InAreaOfRelation(8485220));
 ```
 

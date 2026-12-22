@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Serialization;
+﻿using OverpassNet.Tags;
+using System.Text.Json.Serialization;
 
 namespace OverpassNet.Entities;
 
@@ -30,6 +31,22 @@ public abstract class Element
     public string? User { get; set; }
     [JsonPropertyName("uid")]
     public ulong? UId { get; set; }
+
+    /// <summary>
+    /// Whether it has a tag, with any value
+    /// </summary>
+    public bool HasTag(string key) => Tags?.ContainsKey(key) ?? false;
+
+    /// <summary>
+    /// Whether it has any one of these tags
+    /// </summary>
+    /// <example><code>way.HasTag(Highway.Primary | Highway.Secondary)</code></example>
+    public bool HasTag(params Tag[] anyOf) => HasTag((IEnumerable<Tag>)anyOf);
+
+    /// <inheritdoc cref="HasTag(Tag[])"/>
+    /// <example><code>way.HasTag(Highway.Paths)</code></example>
+    public bool HasTag(IEnumerable<Tag> anyOf) =>
+        Tags is { } tags && anyOf.Any(x => tags.TryGetValue(x.Key, out var value) && value == x.Value);
 
     public override string ToString()
     {

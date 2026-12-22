@@ -1,7 +1,7 @@
 # Example queries
 
 Ready-made queries for common tasks. Copy one and change the tags and location. The [guide](queries.md) explains each method,
-and [map features](https://wiki.openstreetmap.org/wiki/Map_features) lists the tags to look for.
+and [map features](https://wiki.openstreetmap.org/wiki/Map_features) lists every tag, for any without a name in C#.
 
 - [Find places](#find-places): [nearby](#cafes-near-a-point), [opening hours](#supermarkets-with-opening-hours),
   [accessible toilets](#wheelchair-accessible-toilets), [EV charging](#electric-car-charging-points),
@@ -20,6 +20,7 @@ The examples use these. `8485220` is the id of the Leicestershire boundary, see
 using OverpassNet;
 using OverpassNet.Entities;
 using OverpassNet.Query;
+using OverpassNet.Tags;
 
 var client = new OverpassClient(new HttpClient());
 var box = new BoundingBox(South: 52.47, West: -0.93, North: 52.485, East: -0.91); //Market Harborough
@@ -37,7 +38,7 @@ Within 1000 metres, in a straight line:
 
 ```csharp
 var query = new OverpassQueryBuilder()
-    .AllTypes(place => place.WithTag("amenity", "cafe").Around(1000, 52.4777, -0.9209))
+    .AllTypes(place => place.WithTag(Amenity.Cafe).Around(1000, 52.4777, -0.9209))
     .Output(geometry: OutputGeometry.Center);
 ```
 
@@ -57,7 +58,7 @@ Each `WithTag` has to match, so this leaves out any without opening hours:
 
 ```csharp
 var query = new OverpassQueryBuilder()
-    .AllTypes(shop => shop.WithTag("shop", "supermarket").WithTag("opening_hours").InBox(box))
+    .AllTypes(shop => shop.WithTag(Shop.Supermarket).WithTag("opening_hours").InBox(box))
     .Output(OutputDetail.Tags, OutputGeometry.Center);
 ```
 
@@ -77,9 +78,9 @@ foreach (var shop in result.Elements!)
 ```csharp
 var query = new OverpassQueryBuilder()
     .AllTypes(toilet => toilet
-        .WithTag("amenity", "toilets")
+        .WithTag(Amenity.Toilets)
         .WithTag("wheelchair", "yes", "designated")
-        .WithoutTag("access", "private", "customers")
+        .WithoutTag(Access.Private | Access.Customers)
         .InAreaOfRelation(8485220))
     .Output(geometry: OutputGeometry.Center);
 ```
@@ -88,7 +89,7 @@ var query = new OverpassQueryBuilder()
 
 ```csharp
 var query = new OverpassQueryBuilder()
-    .AllTypes(point => point.WithTag("amenity", "charging_station").InAreaOfRelation(8485220))
+    .AllTypes(point => point.WithTag(Amenity.ChargingStation).InAreaOfRelation(8485220))
     .Output(geometry: OutputGeometry.Center);
 ```
 
@@ -98,8 +99,8 @@ Within 100 metres of any canal in the county:
 
 ```csharp
 var query = new OverpassQueryBuilder()
-    .Ways(way => way.WithTag("waterway", "canal").InAreaOfRelation(8485220), into: "canals")
-    .AllTypes(pub => pub.WithTag("amenity", "pub").AroundSet(100, "canals"))
+    .Ways(way => way.WithTag(Waterway.Canal).InAreaOfRelation(8485220), into: "canals")
+    .AllTypes(pub => pub.WithTag(Amenity.Pub).AroundSet(100, "canals"))
     .Output(geometry: OutputGeometry.Center);
 ```
 
@@ -109,9 +110,9 @@ var query = new OverpassQueryBuilder()
 
 ```csharp
 var query = new OverpassQueryBuilder()
-    .Ways(way => way.WithTag("leisure", "park").InAreaOfRelation(8485220))
+    .Ways(way => way.WithTag(Leisure.Park).InAreaOfRelation(8485220))
     .ToAreas(into: "parks")
-    .AllTypes(playground => playground.WithTag("leisure", "playground").InArea("parks"))
+    .AllTypes(playground => playground.WithTag(Leisure.Playground).InArea("parks"))
     .Output(geometry: OutputGeometry.Center);
 ```
 
@@ -183,7 +184,7 @@ A query can have several outputs. `Union` only includes a way once, even if it m
 
 ```csharp
 var query = new OverpassQueryBuilder()
-    .Ways(way => way.WithTag("highway", "cycleway").InBox(box))
+    .Ways(way => way.WithTag(Highway.Cycleway).InBox(box))
     .Union(other => other.Ways(way => way.WithTag("highway").WithTag("bicycle", "designated").InBox(box)))
     .OutputTotalLength()
     .Output(geometry: OutputGeometry.Full);
@@ -204,9 +205,8 @@ With their nodes, ready to prepare for finding routes with `OverpassNet.Routing`
 ```csharp
 var query = new OverpassQueryBuilder()
     .Ways(way => way
-        .WithTag("highway")
-        .WithoutTag("highway", "footway", "path", "cycleway", "bridleway", "steps", "pedestrian")
-        .WithoutTag("access", "no", "private")
+        .WithTag(Highway.ForCars)
+        .WithoutTag(Access.No | Access.Private)
         .InBox(box))
     .IncludeMembers()
     .Output();
@@ -252,7 +252,7 @@ foreach (var limit in result.Ways.Values)
 ```csharp
 var query = new OverpassQueryBuilder()
     .Relations(route => route.WithTag("type", "route").WithTag("route", "bus").InBox(box))
-    .Nodes(stop => stop.PartOfRelations().WithTag("highway", "bus_stop").InBox(box))
+    .Nodes(stop => stop.PartOfRelations().WithTag(Highway.BusStop).InBox(box))
     .Output();
 ```
 
@@ -300,6 +300,6 @@ Console.WriteLine($"{result.Counts.Single().Total} buildings");
 
 ```csharp
 var query = new OverpassQueryBuilder()
-    .Ways(way => way.WithTag("highway", "residential").WithoutTag("name").InAreaOfRelation(8485220))
+    .Ways(way => way.WithTag(Highway.Residential).WithoutTag("name").InAreaOfRelation(8485220))
     .Output(OutputDetail.Tags, OutputGeometry.Center);
 ```

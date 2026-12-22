@@ -1,4 +1,5 @@
 using OverpassNet.Entities;
+using OverpassNet.Tags;
 using System.Text;
 using static OverpassNet.Query.QueryText;
 
@@ -24,6 +25,36 @@ public class ElementFilter
     internal string Build() => $"{_sets}{_filters}";
 
     #region Tags
+
+    /// <summary>
+    /// Has any one of these tags. They must all have the same key, for others use <see cref="OverpassQueryBuilder.Union"/>
+    /// </summary>
+    /// <remarks>In Overpass: <c>["highway"="primary"]</c> or <c>["highway"~"^(primary|secondary)$"]</c></remarks>
+    /// <example><code>way.WithTag(Highway.Primary | Highway.Secondary)</code></example>
+    public ElementFilter WithTag(params Tag[] anyOf) => WithTag((IEnumerable<Tag>)anyOf);
+
+    /// <inheritdoc cref="WithTag(Tag[])"/>
+    /// <example><code>way.WithTag(Highway.Paths | Highway.Pedestrian)</code></example>
+    public ElementFilter WithTag(IEnumerable<Tag> anyOf)
+    {
+        var (key, values) = SplitTags(anyOf, nameof(anyOf));
+        return WithTag(key, values);
+    }
+
+    /// <summary>
+    /// Doesn't have any of these tags. They must all have the same key, for others use this more than once.
+    /// Also matches elements without the key at all
+    /// </summary>
+    /// <remarks>In Overpass: <c>["access"!="private"]</c></remarks>
+    /// <example><code>way.WithoutTag(Access.Private | Access.No)</code></example>
+    public ElementFilter WithoutTag(params Tag[] noneOf) => WithoutTag((IEnumerable<Tag>)noneOf);
+
+    /// <inheritdoc cref="WithoutTag(Tag[])"/>
+    public ElementFilter WithoutTag(IEnumerable<Tag> noneOf)
+    {
+        var (key, values) = SplitTags(noneOf, nameof(noneOf));
+        return WithoutTag(key, values);
+    }
 
     /// <summary>
     /// Has a tag, with any value.
@@ -315,6 +346,18 @@ public class ElementFilter
     /// </summary>
     /// <example><code>way.Raw("(if:count_tags() > 5)")</code></example>
     public ElementFilter Raw(string filter) => Add(filter);
+
+    private static (string Key, string[] Values) SplitTags(IEnumerable<Tag> tags, string name)
+    {
+        ArgumentNullException.ThrowIfNull(tags, name);
+        var keys = tags.Select(x => x.Key).Distinct().ToArray();
+        return keys switch
+        {
+            [{ Length: > 0 } key] => (key, tags.Select(x => x.Value).ToArray()),
+            { Length: > 1 } => throw new ArgumentException($"All of the tags must have the same key, but there are: {string.Join(", ", keys)}", name),
+            _ => throw new ArgumentException("At least one tag with a key is needed", name)
+        };
+    }
 
     private ElementFilter TagValues(string key, string[] values, string equals, string matches)
     {

@@ -14,7 +14,7 @@ var client = new OverpassClient(new HttpClient(), new OverpassClientOptions
 });
 
 var result = await client.GetAsync(new OverpassQueryBuilder()
-    .Ways(way => way.WithTag("highway", "primary", "secondary").InBox(52.46, -0.96, 52.50, -0.88))
+    .Ways(way => way.WithTag(Highway.Primary | Highway.Secondary).InBox(52.46, -0.96, 52.50, -0.88))
     .IncludeMembers() //the nodes, for their positions
     .Output());
 
@@ -38,6 +38,8 @@ Every result has the licence details of its data in `Copyright`, `Attribution` a
 **Use OpenStreetMap data from .NET without having to learn the Overpass query language.**
 
 - Methods are named for what they do, and work the way .NET developers expect. For example, `Union` and `Except` match LINQ.
+- Common tags have names, such as `Highway.Primary` and `Amenity.Cafe`, so there's no need to look up the text. Combine them with `|`, as in
+  `Highway.Primary | Highway.Secondary`.
 - Mistakes are found in C#, before a query is sent, where possible.
 - Text and values are escaped, so they are safe to use in every method that isn't raw.
 - Anything C# can do just as well with the results, such as loops and grouping, is left to C#.
