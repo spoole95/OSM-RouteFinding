@@ -27,6 +27,8 @@ public class OverpassQueryBuilder
     private readonly bool _isBlock;
     private bool _hasOutput;
     private bool _hasResults;
+    private bool _hasBox;
+    private string? _unlimitedStep;
 
     public OverpassQueryBuilder()
     {
@@ -70,7 +72,12 @@ public class OverpassQueryBuilder
     /// Only look inside a box, for every step that selects elements without a location of its own.
     /// </summary>
     /// <remarks>In Overpass: <c>[bbox:south,west,north,east]</c></remarks>
-    public OverpassQueryBuilder WithinBox(BoundingBox box) => AddSetting($"[bbox:{Format(box)}]");
+    public OverpassQueryBuilder WithinBox(BoundingBox box)
+    {
+        AddSetting($"[bbox:{Format(box)}]");
+        _hasBox = true;
+        return this;
+    }
 
     /// <inheritdoc cref="WithinBox(BoundingBox)"/>
     public OverpassQueryBuilder WithinBox(double south, double west, double north, double east) =>
@@ -142,7 +149,7 @@ public class OverpassQueryBuilder
     /// <param name="lon"></param>
     /// <param name="into">Name of the set to store them in, or null for the previous results</param>
     public OverpassQueryBuilder AreasAt(double lat, double lon, string? into = null) =>
-        AddStep($"is_in({Format(lat)},{Format(lon)}){Into(into)};");
+        AddStep($"is_in({Latitude(lat)},{Longitude(lon)}){Into(into)};");
 
     /// <summary>
     /// Get the areas made from the ways and relations in a set.
@@ -352,12 +359,18 @@ public class OverpassQueryBuilder
     /// <summary>
     /// Get the query as Overpass QL, such as to try it on https://overpass-turbo.eu
     /// </summary>
-    /// <exception cref="InvalidOperationException">The query has no output</exception>
+    /// <exception cref="InvalidOperationException">The query has no output, or would search the whole planet</exception>
     public string Build()
     {
         if (!_hasOutput)
         {
             throw new InvalidOperationException($"The query wouldn't return anything, add {nameof(Output)}() after the steps that select elements");
+        }
+        if (_unlimitedStep != null && !_hasBox)
+        {
+            throw new InvalidOperationException($"This step would search the whole planet: {_unlimitedStep} " +
+                $"Limit where it looks, such as with {nameof(ElementFilter.InBox)}(), or the whole query with {nameof(WithinBox)}(). " +
+                $"To allow it, add {nameof(ElementFilter.Anywhere)}()");
         }
         return ToString();
     }
@@ -372,7 +385,14 @@ public class OverpassQueryBuilder
         ArgumentNullException.ThrowIfNull(filter);
         var elementFilter = new ElementFilter();
         filter(elementFilter);
-        return AddStep($"{type}{elementFilter.Build()}{Into(into)};");
+        var step = $"{type}{elementFilter.Build()}{Into(into)};";
+
+        //Areas are normally found by name, and there are far fewer of them than other elements
+        if (!elementFilter.IsLimited && type != "area")
+        {
+            _unlimitedStep ??= step;
+        }
+        return AddStep(step);
     }
 
     private OverpassQueryBuilder Include(string recurse, string? from, string? into)
@@ -403,6 +423,7 @@ public class OverpassQueryBuilder
         {
             throw new ArgumentException("At least one step is needed", name);
         }
+        _unlimitedStep ??= block._unlimitedStep;
         return block._steps;
     }
 

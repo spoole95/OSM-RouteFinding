@@ -38,6 +38,10 @@ public class OverpassQueryBuilderTests
         { """["a"!~"^b"]""", x => x.WithoutTagMatching("a", "^b") },
         { """[~"a"~"b"]""", x => x.WithAnyTagMatching("a", "b") },
         { "(1.5,-2.5,3.5,4.5)", x => x.InBox(Box) },
+        { "(-20,170,-10,-170)", x => x.InBox(-20, 170, -10, -170) }, //Crosses the date line
+        { "(-90,-180,90,180)", x => x.InBox(-90, -180, 90, 180) },
+        { "", x => x.Anywhere() },
+        { "(around:0,1.5,2.5)", x => x.Around(0, 1.5, 2.5) },
         { "(around:200,1.5,2.5)", x => x.Around(200, 1.5, 2.5) },
         { "(around:0.5,1,2,3,4)", x => x.AroundLine(0.5, new Coordinate(1, 2), new Coordinate(3, 4)) },
         { "(around.a:5)", x => x.AroundSet(5, "a") },
@@ -152,6 +156,23 @@ public class OverpassQueryBuilderTests
         x => x.Nodes(One, ".a"),
         x => x.Nodes(node => node.InBox(3.5, 1, 1.5, 2)),
         x => x.Nodes(node => node.InBox(double.NaN, 1, 2, 2)),
+        x => x.Nodes(node => node.InBox(-90.1, 1, 2, 2)),
+        x => x.Nodes(node => node.InBox(1, 1, 90.1, 2)),
+        x => x.Nodes(node => node.InBox(1, -180.1, 2, 2)),
+        x => x.Nodes(node => node.InBox(1, 1, 2, 180.1)),
+        x => x.Nodes(node => node.Around(200, 90.1, 1)),
+        x => x.Nodes(node => node.Around(200, 1, double.NaN)),
+        x => x.Nodes(node => node.Around(-1, 1, 2)),
+        x => x.Nodes(node => node.Around(double.NaN, 1, 2)),
+        x => x.Nodes(node => node.AroundLine(200, new(1, 2), new(1, 180.1))),
+        x => x.Nodes(node => node.AroundSet(-1)),
+        x => x.Nodes(node => node.InPolygon(new(1, 2), new(3, 4), new(-90.1, 6))),
+        x => x.Ways(way => way.LongerThan(-1)),
+        x => x.Ways(way => way.ShorterThan(-1)),
+        x => x.AreasAt(90.1, 1),
+        x => x.AreasAt(1, 180.1),
+        x => x.WithinBox(1, 1, 90.1, 2),
+        x => x.Output(geometry: OutputGeometry.Full, within: new(1, 1, 90.1, 2)),
         x => x.Nodes(node => node.WithId()),
         x => x.Nodes(node => node.InPolygon(new(1, 2), new(3, 4))),
         x => x.Union(any => { }),
@@ -183,6 +204,78 @@ public class OverpassQueryBuilderTests
     {
         Assert.Throws<InvalidOperationException>(() => new OverpassQueryBuilder().Nodes(One, "a").Except(other => other.Ways(One)));
     }
+
+    public static TheoryData<Action<OverpassQueryBuilder>> UnlimitedQueries => new()
+    {
+        x => x.Nodes(Pubs),
+        x => x.Ways(Pubs),
+        x => x.Relations(Pubs),
+        x => x.AllTypes(Pubs, "pubs"),
+        x => x.Nodes(node => { }),
+        x => x.Nodes(node => node.LastChangedBy("a").ChangedSince(Utc(2026, 1))),
+        x => x.Ways(way => way.LongerThan(500).IsClosed()),
+        x => x.Nodes(One).Nodes(Pubs).Nodes(One),
+        x => x.Nodes(One).Union(other => other.Nodes(Pubs)),
+        x => x.Nodes(One).Except(other => other.Union(any => any.Nodes(One).Nodes(Pubs))),
+        x => x.Raw("node(1);").Nodes(Pubs)
+    };
+
+    [Theory, MemberData(nameof(UnlimitedQueries))]
+    public void Build_NoLocation_ShouldThrow(Action<OverpassQueryBuilder> steps)
+    {
+        var query = new OverpassQueryBuilder();
+        steps(query);
+
+        var error = Assert.Throws<InvalidOperationException>(() => query.Output().Build());
+        Assert.Contains("whole planet", error.Message);
+    }
+
+    [Fact]
+    public void Build_NoLocation_ShouldSayWhichStep()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => new OverpassQueryBuilder().Nodes(One).Ways(Pubs, "pubs").Output().Build());
+
+        Assert.Contains("""way["amenity"="pub"]->.pubs;""", error.Message);
+    }
+
+    public static TheoryData<Action<OverpassQueryBuilder>> LimitedQueries => new()
+    {
+        x => x.Nodes(node => node.InBox(Box)),
+        x => x.Nodes(node => node.InPolygon(new(1, 2), new(3, 4), new(5, 6))),
+        x => x.Nodes(node => node.Around(1, 2, 3)),
+        x => x.Nodes(node => node.AroundSet(1)),
+        x => x.Nodes(node => node.InArea()),
+        x => x.Nodes(node => node.InAreaOfRelation(1)),
+        x => x.Relations(relation => relation.OutlineOfArea()),
+        x => x.Nodes(One),
+        x => x.Nodes(node => node.InSet("a")),
+        x => x.Nodes(node => node.PartOfWays()),
+        x => x.Nodes(node => node.PartOfRelations()),
+        x => x.Ways(way => way.ContainingNodes()),
+        x => x.Relations(relation => relation.ContainingWays()),
+        x => x.Relations(relation => relation.ContainingRelations()),
+        x => x.Nodes(node => node.PartOfWayCount(2)),
+        x => x.Nodes(node => node.WithWayLinks(3)),
+        x => x.Nodes(node => node.Raw("(1)")),
+        x => x.Nodes(node => node.WithTag("rare").Anywhere()),
+        x => x.Nodes(One).Union(other => other.Nodes(node => node.WithTag("rare").Anywhere())),
+        x => x.WithinBox(Box).Nodes(Pubs),
+        x => x.Nodes(Pubs).Union(other => other.Ways(Pubs)).WithinBox(Box),
+        x => x.Areas(area => area.WithTag("name", "Leicester")),
+        x => x.AreasAt(1, 2),
+        x => x.Raw("node[amenity=pub];")
+    };
+
+    [Theory, MemberData(nameof(LimitedQueries))]
+    public void Build_LimitedOrAllowed_ShouldBuild(Action<OverpassQueryBuilder> steps)
+    {
+        var query = new OverpassQueryBuilder();
+        steps(query);
+
+        Assert.Equal(query.Output().ToString(), query.Build());
+    }
+
+    private static void Pubs(ElementFilter filter) => filter.WithTag("amenity", "pub");
 
     private static void One(ElementFilter filter) => filter.WithId(1);
 

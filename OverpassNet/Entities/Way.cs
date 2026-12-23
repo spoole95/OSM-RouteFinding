@@ -5,7 +5,7 @@ public class Way(long id) : Element(ElementType.Way, id)
     /// <summary>
     /// Ids of the nodes along the way, in order. Empty when the query did not output them
     /// </summary>
-    public ulong[] Nodes { get; set; } = [];
+    public long[] Nodes { get; set; } = [];
 
     /// <summary>
     /// Position of each node along the way, when output with <see cref="Query.OutputGeometry.Full"/>.

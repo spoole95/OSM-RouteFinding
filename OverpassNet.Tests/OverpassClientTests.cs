@@ -278,7 +278,7 @@ public class OverpassClientTests
 
         var result = await CreateClient(server).GetAsync("query");
 
-        Assert.Equal([1UL, 2UL], result.Nodes.Keys.Order());
+        Assert.Equal([1L, 2L], result.Nodes.Keys.Order());
     }
 
     private static OverpassClient CreateClient(FakeServer server, params string[] endpoints)

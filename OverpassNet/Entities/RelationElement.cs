@@ -3,7 +3,7 @@
 public class RelationElement
 {
     public ElementType Type { get; }
-    public ulong? Ref { get; set; }
+    public long? Ref { get; set; }
     public string? Role { get; set; }
 
     /// <summary>

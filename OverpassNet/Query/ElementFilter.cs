@@ -11,7 +11,8 @@ namespace OverpassNet.Query;
 /// </summary>
 /// <remarks>
 /// Always limit where to look (such as <see cref="InBox(BoundingBox)"/> or <see cref="InArea"/>) or give ids.
-/// Otherwise the server searches the whole planet and will probably time out.
+/// Otherwise the server would search the whole planet and probably time out, so <see cref="OverpassQueryBuilder.Build"/>
+/// throws an error unless you allow it with <see cref="Anywhere"/>.
 /// </remarks>
 public class ElementFilter
 {
@@ -21,6 +22,11 @@ public class ElementFilter
     internal ElementFilter()
     {
     }
+
+    /// <summary>
+    /// Whether anything stops this searching the whole planet, or that has been allowed
+    /// </summary>
+    internal bool IsLimited { get; private set; }
 
     internal string Build() => $"{_sets}{_filters}";
 
@@ -111,10 +117,10 @@ public class ElementFilter
     #region Location
 
     /// <summary>
-    /// At least partly inside a box.
+    /// At least partly inside a box. West can be greater than east, for a box that crosses the date line.
     /// </summary>
     /// <remarks>In Overpass: <c>(south,west,north,east)</c></remarks>
-    public ElementFilter InBox(BoundingBox box) => Add($"({Format(box)})");
+    public ElementFilter InBox(BoundingBox box) => AddLimit($"({Format(box)})");
 
     /// <inheritdoc cref="InBox(BoundingBox)"/>
     public ElementFilter InBox(double south, double west, double north, double east) => InBox(new BoundingBox(south, west, north, east));
@@ -135,7 +141,7 @@ public class ElementFilter
         {
             throw new ArgumentException("At least one point is needed", nameof(line));
         }
-        return Add($"(around:{Format(metres)},{string.Join(',', line.Select(x => $"{Format(x.Lat)},{Format(x.Lon)}"))})");
+        return AddLimit($"(around:{Distance(metres)},{string.Join(',', line.Select(x => Format(x)))})");
     }
 
     /// <summary>
@@ -144,7 +150,7 @@ public class ElementFilter
     /// <remarks>In Overpass: <c>(around.pubs:200)</c></remarks>
     /// <param name="metres"></param>
     /// <param name="set">Name of the set, or null for the previous results</param>
-    public ElementFilter AroundSet(double metres, string? set = null) => Add($"(around{SetName(set)}:{Format(metres)})");
+    public ElementFilter AroundSet(double metres, string? set = null) => AddLimit($"(around{SetName(set)}:{Distance(metres)})");
 
     /// <summary>
     /// At least partly inside a polygon. It is closed automatically.
@@ -156,7 +162,7 @@ public class ElementFilter
         {
             throw new ArgumentException("At least three corners are needed", nameof(corners));
         }
-        return Add($"(poly:\"{string.Join(' ', corners.Select(x => $"{Format(x.Lat)} {Format(x.Lon)}"))}\")");
+        return AddLimit($"(poly:\"{string.Join(' ', corners.Select(x => Format(x, ' ')))}\")");
     }
 
     /// <summary>
@@ -164,7 +170,7 @@ public class ElementFilter
     /// </summary>
     /// <remarks>In Overpass: <c>(area.city)</c></remarks>
     /// <param name="set">Name of the set, or null for the previous results</param>
-    public ElementFilter InArea(string? set = null) => Add($"(area{SetName(set)})");
+    public ElementFilter InArea(string? set = null) => AddLimit($"(area{SetName(set)})");
 
     /// <summary>
     /// Inside the area of a boundary relation, such as a county.
@@ -175,7 +181,7 @@ public class ElementFilter
     {
         //Overpass gives areas made from relations their own range of ids
         const long relationAreas = 3_600_000_000;
-        return Add($"(area:{relationAreas + relationId})");
+        return AddLimit($"(area:{relationAreas + relationId})");
     }
 
     /// <summary>
@@ -183,7 +189,18 @@ public class ElementFilter
     /// </summary>
     /// <remarks>In Overpass: <c>(pivot.city)</c></remarks>
     /// <param name="set">Name of the set, or null for the previous results</param>
-    public ElementFilter OutlineOfArea(string? set = null) => Add($"(pivot{SetName(set)})");
+    public ElementFilter OutlineOfArea(string? set = null) => AddLimit($"(pivot{SetName(set)})");
+
+    /// <summary>
+    /// Allow a search of the whole planet, which is an error otherwise. Only use this for rare tags, as it is slow and
+    /// public servers are shared.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="OverpassQueryBuilder.WithinBox(BoundingBox)"/> and any other filters still apply.
+    /// Adds nothing to the query in Overpass
+    /// </remarks>
+    /// <example><code>node.WithTag("man_made", "lighthouse").WithTag("height").Anywhere()</code></example>
+    public ElementFilter Anywhere() => AddLimit("");
 
     #endregion
 
@@ -193,13 +210,13 @@ public class ElementFilter
     /// Is longer than a distance. Only for ways and relations.
     /// </summary>
     /// <remarks>In Overpass: <c>(if:length()&gt;500)</c></remarks>
-    public ElementFilter LongerThan(double metres) => Add($"(if:length()>{Format(metres)})");
+    public ElementFilter LongerThan(double metres) => Add($"(if:length()>{Distance(metres)})");
 
     /// <summary>
     /// Is shorter than a distance. Only for ways and relations.
     /// </summary>
     /// <remarks>In Overpass: <c>(if:length()&lt;500)</c></remarks>
-    public ElementFilter ShorterThan(double metres) => Add($"(if:length()<{Format(metres)})");
+    public ElementFilter ShorterThan(double metres) => Add($"(if:length()<{Distance(metres)})");
 
     /// <summary>
     /// Ends where it starts, such as a building outline or roundabout. Only for ways.
@@ -221,7 +238,7 @@ public class ElementFilter
         {
             throw new ArgumentException("At least one id is needed", nameof(ids));
         }
-        return Add($"(id:{string.Join(',', ids)})");
+        return AddLimit($"(id:{string.Join(',', ids)})");
     }
 
     /// <summary>
@@ -232,6 +249,7 @@ public class ElementFilter
     {
         ArgumentNullException.ThrowIfNull(set);
         _sets.Append(SetName(set));
+        IsLimited = true;
         return this;
     }
 
@@ -244,7 +262,7 @@ public class ElementFilter
     /// </summary>
     /// <remarks>In Overpass: <c>node(w.roads)</c></remarks>
     /// <param name="set">Name of the set, or null for the previous results</param>
-    public ElementFilter PartOfWays(string? set = null) => Add($"(w{SetName(set)})");
+    public ElementFilter PartOfWays(string? set = null) => AddLimit($"(w{SetName(set)})");
 
     /// <summary>
     /// Is a member of a relation in a set.
@@ -252,7 +270,7 @@ public class ElementFilter
     /// <remarks>In Overpass: <c>way(r.route:"forward")</c></remarks>
     /// <param name="set">Name of the set, or null for the previous results</param>
     /// <param name="role">Only members with this role, or null for any</param>
-    public ElementFilter PartOfRelations(string? set = null, string? role = null) => Add($"(r{SetName(set)}{Role(role)})");
+    public ElementFilter PartOfRelations(string? set = null, string? role = null) => AddLimit($"(r{SetName(set)}{Role(role)})");
 
     /// <summary>
     /// Contains a node in a set. Only for ways and relations.
@@ -260,21 +278,21 @@ public class ElementFilter
     /// <remarks>In Overpass: <c>way(bn.stops)</c></remarks>
     /// <param name="set">Name of the set, or null for the previous results</param>
     /// <param name="role">For relations, only when the node has this role, or null for any</param>
-    public ElementFilter ContainingNodes(string? set = null, string? role = null) => Add($"(bn{SetName(set)}{Role(role)})");
+    public ElementFilter ContainingNodes(string? set = null, string? role = null) => AddLimit($"(bn{SetName(set)}{Role(role)})");
 
     /// <summary>
     /// Contains a way in a set. Only for relations.
     /// </summary>
     /// <remarks>In Overpass: <c>rel(bw.roads)</c></remarks>
     /// <inheritdoc cref="ContainingNodes"/>
-    public ElementFilter ContainingWays(string? set = null, string? role = null) => Add($"(bw{SetName(set)}{Role(role)})");
+    public ElementFilter ContainingWays(string? set = null, string? role = null) => AddLimit($"(bw{SetName(set)}{Role(role)})");
 
     /// <summary>
     /// Contains a relation in a set. Only for relations.
     /// </summary>
     /// <remarks>In Overpass: <c>rel(br.routes)</c></remarks>
     /// <inheritdoc cref="ContainingNodes"/>
-    public ElementFilter ContainingRelations(string? set = null, string? role = null) => Add($"(br{SetName(set)}{Role(role)})");
+    public ElementFilter ContainingRelations(string? set = null, string? role = null) => AddLimit($"(br{SetName(set)}{Role(role)})");
 
     /// <summary>
     /// Is part of a number of the ways in a set. Only for nodes.
@@ -284,7 +302,7 @@ public class ElementFilter
     /// <param name="maximum">Null for no maximum</param>
     /// <param name="set">Name of the set, or null for the previous results</param>
     public ElementFilter PartOfWayCount(int minimum, int? maximum = null, string? set = null) =>
-        Add($"(way_cnt{SetName(set)}:{Range(minimum, maximum)})");
+        AddLimit($"(way_cnt{SetName(set)}:{Range(minimum, maximum)})");
 
     /// <summary>
     /// Is joined to other nodes by a number of sections of the ways in a set. Only for nodes.
@@ -293,7 +311,7 @@ public class ElementFilter
     /// <remarks>In Overpass: <c>node(way_link.roads:3-)</c></remarks>
     /// <inheritdoc cref="PartOfWayCount"/>
     public ElementFilter WithWayLinks(int minimum, int? maximum = null, string? set = null) =>
-        Add($"(way_link{SetName(set)}:{Range(minimum, maximum)})");
+        AddLimit($"(way_link{SetName(set)}:{Range(minimum, maximum)})");
 
     #endregion
 
@@ -345,7 +363,7 @@ public class ElementFilter
     /// The other methods are safe
     /// </summary>
     /// <example><code>way.Raw("(if:count_tags() > 5)")</code></example>
-    public ElementFilter Raw(string filter) => Add(filter);
+    public ElementFilter Raw(string filter) => AddLimit(filter); //It may be a location, there is no way to tell without understanding it
 
     private static (string Key, string[] Values) SplitTags(IEnumerable<Tag> tags, string name)
     {
@@ -383,5 +401,14 @@ public class ElementFilter
     {
         _filters.Append(filter);
         return this;
+    }
+
+    /// <summary>
+    /// Add a filter that is enough to stop the server searching the whole planet
+    /// </summary>
+    private ElementFilter AddLimit(string filter)
+    {
+        IsLimited = true;
+        return Add(filter);
     }
 }

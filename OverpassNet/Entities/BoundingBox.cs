@@ -6,9 +6,9 @@ namespace OverpassNet.Entities;
 /// A rectangle on the map, in degrees
 /// </summary>
 /// <param name="South">Lowest latitude</param>
-/// <param name="West">Lowest longitude</param>
+/// <param name="West">Longitude of the west side. Greater than <paramref name="East"/> when the box crosses the date line</param>
 /// <param name="North">Highest latitude</param>
-/// <param name="East">Highest longitude</param>
+/// <param name="East">Longitude of the east side</param>
 public readonly record struct BoundingBox(
     [property: JsonPropertyName("minlat")] double South,
     [property: JsonPropertyName("minlon")] double West,

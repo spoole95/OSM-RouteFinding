@@ -21,11 +21,35 @@ internal static class QueryText
 
     public static string Format(BoundingBox box)
     {
+        var (south, west, north, east) = (Latitude(box.South), Longitude(box.West), Latitude(box.North), Longitude(box.East));
         if (box.South > box.North)
         {
             throw new ArgumentException($"South ({box.South}) is above north ({box.North}), check latitude and longitude are the right way round", nameof(box));
         }
-        return $"{Format(box.South)},{Format(box.West)},{Format(box.North)},{Format(box.East)}";
+        //West can be greater than east, for a box that crosses the date line
+        return $"{south},{west},{north},{east}";
+    }
+
+    public static string Format(Coordinate point, char separator = ',') => $"{Latitude(point.Lat)}{separator}{Longitude(point.Lon)}";
+
+    public static string Latitude(double lat) => Degrees(lat, 90, nameof(lat));
+
+    public static string Longitude(double lon) => Degrees(lon, 180, nameof(lon));
+
+    public static string Distance(double metres)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(metres);
+        return Format(metres);
+    }
+
+    private static string Degrees(double degrees, double limit, string name)
+    {
+        //Written so that NaN is out of range too
+        if (!(Math.Abs(degrees) <= limit))
+        {
+            throw new ArgumentOutOfRangeException(name, degrees, $"Must be from -{limit} to {limit}, check latitude and longitude are the right way round");
+        }
+        return Format(degrees);
     }
 
     public static string Format(DateTimeOffset date) =>

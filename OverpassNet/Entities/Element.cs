@@ -30,7 +30,7 @@ public abstract class Element
     public int? Changeset { get; set; }
     public string? User { get; set; }
     [JsonPropertyName("uid")]
-    public ulong? UId { get; set; }
+    public long? UId { get; set; }
 
     /// <summary>
     /// Whether it has a tag, with any value

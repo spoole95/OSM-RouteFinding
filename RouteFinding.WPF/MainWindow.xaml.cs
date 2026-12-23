@@ -138,8 +138,8 @@ public partial class MainWindow : Window
 
             for (var i = 0; i < wayNodeIds.Count - 1; i++)
             {
-                var n1 = wayNodes.First(x => (ulong)x.Id == wayNodeIds[i]);
-                var n2 = wayNodes.First(x => (ulong)x.Id == wayNodeIds[i + 1]);
+                var n1 = wayNodes.First(x => x.Id == wayNodeIds[i]);
+                var n2 = wayNodes.First(x => x.Id == wayNodeIds[i + 1]);
 
                 (double x1, double y1) = ConvertLatLonToXY(n1.Lat, n1.Lon, minLat, maxLat, minLon, maxLon, width, height);
                 (double x2, double y2) = ConvertLatLonToXY(n2.Lat, n2.Lon, minLat, maxLat, minLon, maxLon, width, height);
