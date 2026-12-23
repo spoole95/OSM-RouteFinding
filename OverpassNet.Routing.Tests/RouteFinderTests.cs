@@ -51,7 +51,7 @@ public class RouteFinderTests
         const int nodeCount = 60;
         var random = new Random(seed);
         var nodes = Enumerable.Range(1, nodeCount).Select(id => ((long)id, random.NextDouble(), random.NextDouble())).ToArray();
-        var ways = Enumerable.Range(0, 100).Select(_ => new[] { (ulong)random.Next(1, nodeCount + 1), (ulong)random.Next(1, nodeCount + 1) }).ToArray();
+        var ways = Enumerable.Range(0, 100).Select(_ => new long[] { random.Next(1, nodeCount + 1), random.Next(1, nodeCount + 1) }).ToArray();
         var map = CreateMap(nodes, ways);
         var start = map.Nodes[1];
         var network = new RoadNetwork(map);
@@ -102,10 +102,10 @@ public class RouteFinderTests
         return distances;
     }
 
-    private static IEnumerable<long>? Route(ElementCollection map, ulong start, ulong goal) =>
+    private static IEnumerable<long>? Route(ElementCollection map, long start, long goal) =>
         RouteFinder.AStar(map.Nodes[start], map.Nodes[goal], new RoadNetwork(map))?.Select(x => x.Id);
 
-    private static ElementCollection CreateMap((long Id, double Lat, double Lon)[] nodes, params ulong[][] ways) => new()
+    private static ElementCollection CreateMap((long Id, double Lat, double Lon)[] nodes, params long[][] ways) => new()
     {
         Elements =
         [

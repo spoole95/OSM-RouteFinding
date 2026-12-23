@@ -11,10 +11,10 @@ public class ElementCollection
 {
     internal const string TotalLengthType = "total_length";
 
-    private Dictionary<ulong, Node>? _nodes;
-    private Dictionary<ulong, Way>? _ways;
-    private Dictionary<ulong, Relation>? _relations;
-    private Dictionary<ulong, Area>? _areas;
+    private Dictionary<long, Node>? _nodes;
+    private Dictionary<long, Way>? _ways;
+    private Dictionary<long, Relation>? _relations;
+    private Dictionary<long, Area>? _areas;
     private BoundingBox? _bounds;
 
     public object? Version { get; set; }
@@ -44,25 +44,25 @@ public class ElementCollection
     /// Nodes by id
     /// </summary>
     [JsonIgnore]
-    public IReadOnlyDictionary<ulong, Node> Nodes => _nodes ??= ById<Node>();
+    public IReadOnlyDictionary<long, Node> Nodes => _nodes ??= ById<Node>();
 
     /// <summary>
     /// Ways by id
     /// </summary>
     [JsonIgnore]
-    public IReadOnlyDictionary<ulong, Way> Ways => _ways ??= ById<Way>();
+    public IReadOnlyDictionary<long, Way> Ways => _ways ??= ById<Way>();
 
     /// <summary>
     /// Relations by id
     /// </summary>
     [JsonIgnore]
-    public IReadOnlyDictionary<ulong, Relation> Relations => _relations ??= ById<Relation>();
+    public IReadOnlyDictionary<long, Relation> Relations => _relations ??= ById<Relation>();
 
     /// <summary>
     /// Areas by id, see <see cref="Query.OverpassQueryBuilder.Areas"/>
     /// </summary>
     [JsonIgnore]
-    public IReadOnlyDictionary<ulong, Area> Areas => _areas ??= ById<Area>();
+    public IReadOnlyDictionary<long, Area> Areas => _areas ??= ById<Area>();
 
     /// <summary>
     /// The box around every node, or null when there are none. Ways and relations are not included, unless their nodes are too
@@ -108,13 +108,13 @@ public class ElementCollection
         return new BoundingBox(south, west, north, east);
     }
 
-    private Dictionary<ulong, T> ById<T>() where T : Element
+    private Dictionary<long, T> ById<T>() where T : Element
     {
-        var result = new Dictionary<ulong, T>();
+        var result = new Dictionary<long, T>();
         foreach (var element in Elements?.OfType<T>() ?? [])
         {
             //The same element can be returned more than once, when a query has several outputs
-            result.TryAdd((ulong)element.Id, element);
+            result.TryAdd(element.Id, element);
         }
         return result;
     }

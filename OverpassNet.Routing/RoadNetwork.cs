@@ -11,7 +11,7 @@ namespace OverpassNet.Routing;
 public class RoadNetwork
 {
     //Neighbours of every linked node by node id. Looking through every way for each node is slow
-    private readonly Dictionary<ulong, Node[]> _neighbours;
+    private readonly Dictionary<long, Node[]> _neighbours;
 
     /// <summary>
     /// Prepare a map that is already loaded. Changes made to it afterwards are not included
@@ -32,7 +32,7 @@ public class RoadNetwork
     /// <summary>
     /// Nodes by id
     /// </summary>
-    public IReadOnlyDictionary<ulong, Node> Nodes => Map.Nodes;
+    public IReadOnlyDictionary<long, Node> Nodes => Map.Nodes;
 
     /// <summary>
     /// Load every highway in a box, including paths
@@ -54,11 +54,11 @@ public class RoadNetwork
     /// <summary>
     /// Get the nodes directly linked to a node by any way
     /// </summary>
-    internal IReadOnlyList<Node> Neighbours(Node node) => _neighbours.TryGetValue((ulong)node.Id, out var result) ? result : [];
+    internal IReadOnlyList<Node> Neighbours(Node node) => _neighbours.TryGetValue(node.Id, out var result) ? result : [];
 
-    private static Dictionary<ulong, Node[]> FindAllNeighbours(ElementCollection map)
+    private static Dictionary<long, Node[]> FindAllNeighbours(ElementCollection map)
     {
-        var neighbours = new Dictionary<ulong, Node[]>(map.Nodes.Count);
+        var neighbours = new Dictionary<long, Node[]>(map.Nodes.Count);
 
         foreach (var way in map.Ways.Values)
         {
@@ -77,9 +77,9 @@ public class RoadNetwork
         return neighbours;
     }
 
-    private static void AddNeighbour(Dictionary<ulong, Node[]> neighbours, Node node, Node neighbour)
+    private static void AddNeighbour(Dictionary<long, Node[]> neighbours, Node node, Node neighbour)
     {
-        ref var existing = ref CollectionsMarshal.GetValueRefOrAddDefault(neighbours, (ulong)node.Id, out _);
+        ref var existing = ref CollectionsMarshal.GetValueRefOrAddDefault(neighbours, node.Id, out _);
 
         //Nodes only have a few neighbours, so small arrays use much less memory than a set for each node
         if (existing == null)
