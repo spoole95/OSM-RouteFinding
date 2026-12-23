@@ -87,8 +87,9 @@ Methods that take a set use the previous results when you leave it out.
 
 Use `AllTypes` for places. A pub can be mapped as a node or as the outline of its building.
 
-An element has to match **every** filter you chain. Always limit where to look, or give ids. Otherwise the server searches
-the whole planet and will probably time out.
+An element has to match **every** filter you chain. Always limit where to look, or give ids. Otherwise the server would
+search the whole planet and probably time out, so you get an error before it is sent. To search
+[everywhere on purpose](#search-everywhere), add `Anywhere()`.
 
 ## Filter by tag
 
@@ -198,8 +199,12 @@ ordinary values are escaped for you.
 | `InArea("town")` | In the areas in a set |
 | `InAreaOfRelation(8485220)` | In a boundary, by its relation id |
 | `OutlineOfArea("town")` | The way or relation an area was made from |
+| `Anywhere()` | On the whole planet. [Only for rare tags](#search-everywhere) |
 
 Ways and relations only need to be partly inside to match.
+
+Latitude must be from -90 to 90, longitude from -180 to 180, and distances can't be negative. For a box that crosses the
+date line, west is greater than east, such as `InBox(-20, 170, -10, -170)` around Fiji.
 
 ### Look inside a named place
 
@@ -222,6 +227,19 @@ var query = new OverpassQueryBuilder()
 ```
 
 Not every place has an area. Many towns are only a node, so use a box or distance for those.
+
+### Search everywhere
+
+A query without a location is an error, as it is usually a mistake. `Areas` and [raw queries](#raw-overpass-queries) aren't
+checked. If a tag is rare enough to search the whole planet for, allow it with `Anywhere()`:
+
+```csharp
+var query = new OverpassQueryBuilder()
+    .AllTypes(place => place.WithTag("name", "Market Harborough").WithTag("railway", "station").Anywhere())
+    .Output();
+```
+
+This is slow, and public servers are shared, so use a location whenever you can.
 
 ## Filter by id, link, shape or change
 
@@ -429,7 +447,7 @@ change it, so set that higher than the query's timeout.
 
 | You see | Why |
 |---|---|
-| `ArgumentException` or `InvalidOperationException` | A mistake found before sending, such as latitude and longitude swapped, or no `Output` |
+| `ArgumentException` or `InvalidOperationException` | A mistake found before sending, such as an impossible latitude, no location, or no `Output` |
 | `OverpassException` with `IsTransient` true | The server was still busy after several tries. Try again later |
 | `OverpassException` with `IsTransient` false | The server rejected the query, or it ran out of time or memory. The message says which |
 | No results | Check the tags on openstreetmap.org, and that the location is right. The server's data may also not cover it |
@@ -494,6 +512,7 @@ What each method creates. `query.Build()` shows the whole query.
 | `InArea("town")` | `(area.town)` |
 | `InAreaOfRelation(8485220)` | `(area:3608485220)` |
 | `OutlineOfArea("town")` | `(pivot.town)` |
+| `Anywhere()` | Nothing, it only allows a query without a location |
 | `WithId(1, 2)` | `(id:1,2)` |
 | `InSet("a")` | `.a` |
 | `PartOfWays("roads")` | `(w.roads)` |

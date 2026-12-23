@@ -32,7 +32,7 @@ public class OverpassClient
     /// <summary>
     /// Run a query
     /// </summary>
-    /// <exception cref="InvalidOperationException">The query has no output</exception>
+    /// <exception cref="InvalidOperationException">The query has no output, or would search the whole planet</exception>
     /// <exception cref="OverpassException">The server rejected the query, or could not complete it</exception>
     public Task<ElementCollection> GetAsync(OverpassQueryBuilder query, CancellationToken cancellationToken = default) =>
         GetAsync(query.Build(), cancellationToken);
